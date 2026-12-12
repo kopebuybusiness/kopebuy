@@ -46,9 +46,9 @@ async function openPromotionPayment(type){
   products=snap.docs.map(d=>({id:d.id,...d.data()}));
   if(!products.length)return showToast('Publish a product first before requesting a boost.');
  }
- const options=isBoost?'<label>Choose your product<select name="productId" required>'+products.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name||'Product')+' · UGX '+Number(p.price||0).toLocaleString()+'</option>').join('')+'</select></label>':'<label>Advert headline<input name="headline" maxlength="120" required placeholder="What should customers notice?"></label><label>Advert description<textarea name="description" maxlength="300" rows="3" required placeholder="Describe your business or offer"></textarea></label><label>Website / advert link (optional)<input name="link" type="url" maxlength="500" placeholder="https://..."></label>';
+ const options=isBoost?'<label>Select the product you want to boost<select name="productId" required><option value="">Choose one of your published products</option>'+products.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name||'Product')+' · '+esc(p.category||'Marketplace')+' · UGX '+Number(p.price||0).toLocaleString()+'</option>').join('')+'</select></label>':'<label>Advert headline<input name="headline" maxlength="120" required placeholder="What should customers notice?"></label><label>Advert description<textarea name="description" maxlength="300" rows="3" required placeholder="Describe your business or offer"></textarea></label><label>Website / advert link (optional)<input name="link" type="url" maxlength="500" placeholder="https://..."></label>';
  const amount=isBoost?20000:5000,title=isBoost?'Product boost':'Marketplace advertisement';
- openModal('<div class="modal-kicker">KOPEBUY PROMOTIONS</div><h2>'+title+'</h2><p class="modal-sub">'+(isBoost?'Give one of your listings extra visibility for 30 days.':'Submit your business advert for a 30-day placement on the KopeBuy homepage.')+'</p><div class="payment-card"><small>'+title.toUpperCase()+' · 30 DAYS</small><strong>UGX '+amount.toLocaleString()+'</strong><span>MTN MoMo Pay merchant code</span><b>79073383</b></div><form id="promotionPaymentForm">'+options+'<label>MTN transaction ID<input name="transactionId" maxlength="80" required placeholder="Enter the transaction ID from your receipt"></label><button class="btn btn-primary full" type="submit">Submit payment for approval</button></form><p class="form-note">KopeBuy admin will check your payment in the merchant records. Your promotion starts only after approval.</p>');
+ openModal('<div class="modal-kicker">KOPEBUY PROMOTIONS</div><h2>'+title+'</h2><p class="modal-sub">'+(isBoost?'Choose one of your published products. The selected listing gets extra visibility for 30 days after payment approval.':'Submit your business advert for a 30-day placement on the KopeBuy homepage.')+'</p><div class="payment-card"><small>'+title.toUpperCase()+' · 30 DAYS</small><strong>UGX '+amount.toLocaleString()+'</strong><span>MTN MoMo Pay merchant code</span><b>79073383</b></div><form id="promotionPaymentForm">'+options+'<label>MTN transaction ID<input name="transactionId" maxlength="80" required placeholder="Enter the transaction ID from your receipt"></label><button class="btn btn-primary full" type="submit">Submit payment for approval</button></form><p class="form-note">KopeBuy admin will check your payment in the merchant records. Your promotion starts only after approval.</p>');
  $('#promotionPaymentForm').onsubmit=async e=>{
   e.preventDefault();const f=new FormData(e.target),payload={action:'create_promotion_request',type,transactionId:String(f.get('transactionId')||'').trim()};
   if(isBoost)payload.productId=f.get('productId');else{payload.headline=f.get('headline');payload.description=f.get('description');payload.link=f.get('link')}
@@ -228,8 +228,10 @@ function whatsappHref(product){
  return 'https://wa.me/'+number+'?text='+encodeURIComponent(message);
 }
 function renderProductCards(items){
- const grid=$('#productGrid');
- if(!items.length){grid.innerHTML='<div class="empty-state"><div class="empty-icon">⌕</div><h3>No matching products yet</h3><p>Try a different keyword, category or location.</p></div>';return}
+ const grid=$('#productGrid'),section=$('#latestProducts');
+ if(!grid||!section)return;
+ if(!items.length){grid.innerHTML='';section.hidden=true;return}
+ section.hidden=false;
  grid.innerHTML=items.map(p=>{
   const number=normaliseUgandaNumber(p.whatsappNumber||p.sellerWhatsapp||p.sellerPhone||p.phone||'');
   const validPhone=/^256[0-9]{9}$/.test(number);
@@ -270,7 +272,10 @@ async function loadProducts(){
   applyMarketplaceFilters();
  }catch(e){console.warn('Products unavailable until Firestore is configured',e)}
 }
-function renderCategories(){const grid=$('#categoryGrid');grid.innerHTML=categories.map((c,i)=>`<button class="category-card" type="button" data-category="${esc(c)}"><span class="category-icon">${icons[i]}</span><b>${esc(c)}</b><span class="category-arrow">↗</span></button>`).join('');$('#categoryFilter').innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');grid.querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#categoryFilter').value=b.dataset.category;applyMarketplaceFilters();location.hash='discover';$('#productGrid').scrollIntoView({behavior:'smooth',block:'start'});});}
+function renderCategories(){
+ const select=$('#categoryFilter');
+ select.innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+}
 async function isOwner(user){
  if(!user)return false;
  try{
