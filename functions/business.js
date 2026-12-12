@@ -42,7 +42,7 @@ exports.handler = async event => {
   if (event.httpMethod!=='POST') return reply(405,{error:'POST required'});
   try {
     const authHeader=event.headers.authorization||event.headers.Authorization||'';
-    const token=authHeader.replace(/^Bearer\\s+/i,'');
+    const token=authHeader.replace(/^Bearer\s+/i,'');
     if (data.action === 'list_advertisements') {
       const snap = await db.collection('advertisements').limit(100).get();
       const now = Date.now();
