@@ -278,7 +278,7 @@ async function updateAuthUI(user){
  const suspended=seller&&profile.accountStatus==='suspended';
  const sellerAction=()=>openSellerDashboard(profile);
  const ownerAction=()=>location.href='admin.html';
- const hero=$('#heroSellerBtn'),banner=$('#sellerApplyBtn'),nav=$('#sellerNavLink');document.body.classList.toggle('user-signed-in',!!user);document.querySelector('.hero-actions')?.classList.toggle('hidden',!!user);
+ const hero=$('#heroSellerBtn'),banner=$('#sellerApplyBtn'),nav=$('#sellerNavLink');document.body.classList.toggle('user-signed-in',!!user);document.querySelector('.hero-actions')?.classList.toggle('hidden',!!user);banner?.classList.toggle('hidden',!!user&&!seller&&!owner);nav?.classList.toggle('hidden',!!user&&!seller&&!owner);
  const label=owner?'Open Owner Console →':seller?'Open Seller Studio →':'Start selling';
  const action=owner?ownerAction:seller?sellerAction:()=>{openModal(sellerForm());$('#sellerForm').addEventListener('submit',applySeller)};
  [hero,banner].filter(Boolean).forEach(el=>{el.textContent=owner?'Owner Console →':seller?'Open Seller Studio →':'Become a seller →';el.href=owner?'admin.html':seller?'#':(el===hero?'#sell':'#');el.onclick=e=>{if(owner||seller){e.preventDefault();(owner?ownerAction:sellerAction)() }else if(el===banner){e.preventDefault();action()}}});
