@@ -220,7 +220,8 @@ function applyMarketplaceFilters(){
  const term=($('#searchInput').value||'').trim().toLowerCase(),category=$('#categoryFilter').value,region=$('#regionFilter').value,district=($('#districtFilter').value||'').trim().toLowerCase();
  const found=marketplaceProducts.filter(p=>{
   const hay=[p.name,p.description,p.category,p.sellerName,p.district,p.region].join(' ').toLowerCase();
-  return (!term||hay.includes(term))&&(!category||p.category===category)&&(!region||p.region===region)&&(!district||String(p.district||'').toLowerCase().includes(district));
+  const categoryMatch=!category||(category==='Other'?!categories.slice(0,-1).includes(p.category):p.category===category);
+  return (!term||hay.includes(term))&&categoryMatch&&(!region||p.region===region)&&(!district||String(p.district||'').toLowerCase().includes(district));
  });
  renderProductCards(found);
 }
@@ -262,7 +263,7 @@ async function updateAuthUI(user){
  if(explore)explore.classList.toggle('hidden',!!user);
  const accountAction=owner?ownerAction:seller?sellerAction:null;
  [hero,banner].filter(Boolean).forEach(el=>{
-  if(!user){el.classList.remove('hidden');el.textContent=el===hero?'Start selling':'Become a seller →';el.href='#sell';el.onclick=null;return}
+  if(!user){el.classList.remove('hidden');el.textContent=el===hero?'Start selling':'Become a seller →';if(el===banner){el.href='#';el.onclick=e=>{e.preventDefault();openModal(sellerForm());$('#sellerForm').addEventListener('submit',applySeller)}}else{el.href='#sell';el.onclick=null}return}
   if(accountAction){el.classList.remove('hidden');el.textContent=owner?'Open Owner Console →':'Open Seller Studio →';el.href=owner?'admin.html':'#';el.onclick=e=>{e.preventDefault();accountAction()};}
   else{el.classList.add('hidden');el.onclick=e=>e.preventDefault();}
  });
