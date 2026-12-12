@@ -47,7 +47,7 @@ exports.handler = async event => {
       const now = Date.now();
       const ads = snap.docs.map(d => ({ id:d.id, ...d.data() })).filter(a => a.status==='approved' && a.expiresAt && typeof a.expiresAt.toMillis==='function' && a.expiresAt.toMillis()>now).map(a => ({
         id:a.id, sellerName:text(a.sellerName,120), headline:text(a.headline,120), description:text(a.description,300),
-        link:text(a.link,500), whatsapp:text(a.whatsapp,40), district:text(a.district,80), region:text(a.region,40)
+        link:text(a.link,500), whatsapp:text(a.whatsapp,40), district:text(a.district,80), region:text(a.region,40), subCounty:text(a.subCounty,100), settlement:text(a.settlement,100)
       }));
       return reply(200,{advertisements:ads});
     }
@@ -82,7 +82,7 @@ exports.handler = async event => {
         if(!record.headline||!record.description)return reply(400,{error:'Enter an advert headline and description.'});
         if(record.link&&!record.link.toLowerCase().startsWith('https://'))return reply(400,{error:'Advert links must start with https://'});
         record.whatsapp=text(profileSnap.data().whatsappNumber||profileSnap.data().phone,40);
-        record.region=text(profileSnap.data().region,40);record.district=text(profileSnap.data().district,80);
+        record.region=text(profileSnap.data().region,40);record.district=text(profileSnap.data().district,80);record.subCounty=text(profileSnap.data().subCounty,100);record.settlement=text(profileSnap.data().settlement,100);
       }
       await ref.set(record);
       return reply(200,{success:true,paymentId:ref.id,status:'payment_submitted'});
@@ -110,6 +110,10 @@ exports.handler = async event => {
         whatsappNumber: text(profileSnap.data().whatsappNumber || profileSnap.data().phone, 40),
         district: text(profileSnap.data().district, 80),
         region: text(profileSnap.data().region, 40),
+        subCounty: text(profileSnap.data().subCounty, 100),
+        settlement: text(profileSnap.data().settlement, 100),
+        areaType: text(profileSnap.data().areaType, 30),
+        village: text(profileSnap.data().village || profileSnap.data().town, 100),
         status: 'published',
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
