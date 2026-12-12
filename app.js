@@ -137,7 +137,9 @@ function openBusinessDesk(){
  document.querySelectorAll('[data-desk-section]').forEach(b=>b.onclick=()=>showDeskSection(b.dataset.deskSection));
  showDeskSection('sales');
 }
-function openProductForm(){
+async function openProductForm(){
+  const sessionUser=auth.currentUser;if(!sessionUser){showToast('Please log in again.');return;}
+  const sessionProfile=await getDoc(doc(db,'users',sessionUser.uid));if(sessionProfile.exists()&&sessionProfile.data().accountStatus==='suspended'){showToast('Your seller access is suspended. Contact KopeBuy support.');return;}
   openModal(`<div class="modal-kicker">SELLER STUDIO</div><h2>Add a product</h2><p class="modal-sub">Create a listing for customers to discover. Product photos are optional.</p><form id="productForm" novalidate><label>Product name<input name="name" required maxlength="120" placeholder="Enter product name"></label><label>Price (UGX)<input name="price" type="number" min="0" step="1" required placeholder="Enter price"></label><label>Category<select name="category" id="productCategory">${categories.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label><label id="customCategoryWrap" hidden>Custom category name<input name="customCategory" id="customCategory" maxlength="60" placeholder="Type your category"></label><label>Description<textarea name="description" rows="3" required maxlength="1500" placeholder="Describe your product"></textarea></label><label>Product photo (optional)<input name="imageFile" type="file" accept="image/*"></label><p id="productFormMessage" class="form-note" role="status" aria-live="polite">Complete the details, then tap Publish product.</p><button class="btn btn-primary full" id="publishProductBtn" type="submit">Publish product on KopeBuy</button></form>`);
   const form=$('#productForm'), category=$('#productCategory'), customWrap=$('#customCategoryWrap'), customInput=$('#customCategory'), button=$('#publishProductBtn'), message=$('#productFormMessage');
   category.addEventListener('change',()=>{const isOther=category.value==='Other';customWrap.hidden=!isOther;customInput.required=isOther;if(!isOther)customInput.value='';});
