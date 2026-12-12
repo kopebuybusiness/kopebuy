@@ -57,7 +57,7 @@ exports.handler = async event => {
       const price = number(p.price, 'product price');
       const imageUrl = text(p.imageUrl, 1200);
       if (!name || !category || !description) return reply(400, { error: 'Complete the product name, category and description.' });
-      if (imageUrl && !/^https:\\/\\/res\\.cloudinary\\.com\\/brxkxr4g\\/image\\/upload\\//.test(imageUrl)) return reply(400, { error: 'Product photos must use KopeBuy’s Cloudinary image upload.' });
+      if (imageUrl && !imageUrl.startsWith('https://res.cloudinary.com/brxkxr4g/image/upload/')) return reply(400, { error: 'Product photos must use KopeBuy’s Cloudinary image upload.' });
       const ref = db.collection('products').doc();
       await ref.set({
         id: ref.id, sellerUid: decoded.uid, name, price, category, description, imageUrl,
