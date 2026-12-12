@@ -8,99 +8,171 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 const headers = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': 'https://kopebuy.netlify.app',
+  'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Content-Type': 'application/json'
 };
-const reply = (statusCode, body) => ({
-  statusCode, headers, body: JSON.stringify(body)
-});
+const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
+const stamp = value => value && typeof value.toDate === 'function' ? value.toDate().toISOString() : value || null;
+const cleanDoc = doc => {
+  const data = doc.data() || {};
+  return { id: doc.id, ...data, createdAt: stamp(data.createdAt), updatedAt: stamp(data.updatedAt), approvedAt: stamp(data.approvedAt) };
+};
+const text = (value, max=180) => String(value ?? '').trim().slice(0, max);
+const validId = value => /^[A-Za-z0-9_-]{1,140}$/.test(String(value || ''));
 
-exports.handler = async (event) => {
+exports.handler = async event => {
   if (event.httpMethod === 'OPTIONS') return reply(200, {});
   if (event.httpMethod !== 'POST') return reply(405, { error: 'POST required' });
 
   try {
-    const token = (event.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const authHeader = event.headers.authorization || event.headers.Authorization || '';
+    const token = authHeader.replace(/^Bearer\\s+/i, '');
     if (!token) return reply(401, { error: 'Sign in first.' });
-
     const decoded = await admin.auth().verifyIdToken(token);
-    const ownerEmail = (process.env.OWNER_EMAIL || '').toLowerCase();
-
+    const ownerEmail = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
     if (!ownerEmail || (decoded.email || '').toLowerCase() !== ownerEmail) {
       return reply(403, { error: 'Owner access only.' });
     }
 
     const data = JSON.parse(event.body || '{}');
+    if (data.action === 'whoami') return reply(200, { isOwner: true, email: decoded.email });
+
+    if (data.action === 'overview') {
+      const [apps, sellers, products] = await Promise.all([
+        db.collection('sellerApplications').limit(500).get(),
+        db.collection('users').where('role', '==', 'seller').limit(500).get(),
+        db.collection('products').limit(500).get()
+      ]);
+      const pending = apps.docs.filter(d => ['pending_payment','payment_submitted'].includes(d.data().status)).length;
+      const published = products.docs.filter(d => d.data().status === 'published').length;
+      const suspended = sellers.docs.filter(d => d.data().accountStatus === 'suspended').length;
+      return reply(200, { metrics: { applications: apps.size, pendingApplications: pending, sellers: sellers.size, suspendedSellers: suspended, products: products.size, publishedProducts: published } });
+    }
 
     if (data.action === 'list') {
-      const snap = await db.collection('sellerApplications')
-        .orderBy('createdAt', 'desc').limit(100).get();
-
-      return reply(200, {
-        applications: snap.docs.map(d => ({
-          id: d.id,
-          ...d.data(),
-          createdAt: d.data().createdAt?.toDate?.().toISOString() || null
-        }))
-      });
+      const snap = await db.collection('sellerApplications').orderBy('createdAt', 'desc').limit(150).get();
+      return reply(200, { applications: snap.docs.map(cleanDoc) });
     }
 
     if (data.action === 'approve') {
-      const ref = db.collection('sellerApplications')
-        .doc(String(data.applicationId || ''));
+      const applicationId = text(data.applicationId, 160);
+      if (!validId(applicationId)) return reply(400, { error: 'Invalid application.' });
+      const ref = db.collection('sellerApplications').doc(applicationId);
       const appSnap = await ref.get();
-
       if (!appSnap.exists) return reply(404, { error: 'Application not found.' });
-
       const a = appSnap.data();
       if (!a.transactionId || a.status !== 'payment_submitted') {
-        return reply(400, {
-          error: 'A submitted payment reference is required before approval.'
-        });
+        return reply(400, { error: 'A submitted payment reference is required before approval.' });
       }
-
       const prefix = a.region === 'Western' ? 'Kope-Rwa' : 'Kope-Kya';
-      const suffix = Math.random().toString(36).slice(2, 7).toUpperCase();
-      const sellerId = `${prefix}-${suffix}`;
-
+      const sellerId = prefix + '-' + Math.random().toString(36).slice(2, 7).toUpperCase();
       await db.runTransaction(async tx => {
-        tx.set(db.collection('sellerIds').doc(sellerId.toLowerCase()), {
-          email: a.email, uid: a.uid, sellerId
-        });
+        tx.set(db.collection('sellerIds').doc(sellerId.toLowerCase()), { email: a.email, uid: a.uid, sellerId });
         tx.set(db.collection('users').doc(a.uid), {
           uid: a.uid, name: a.name, email: a.email, role: 'seller',
-          status: 'approved', sellerId, membershipStatus: 'active',
-          membershipMonths: 6, membershipFee: 54000,
+          status: 'approved', sellerStatus: 'approved', accountStatus: 'active',
+          sellerId, membershipStatus: 'active', membershipMonths: 6, membershipFee: 54000,
           approvedAt: admin.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
-        tx.update(ref, {
-          status: 'approved', sellerId,
-          approvedAt: admin.firestore.FieldValue.serverTimestamp(),
-          approvedBy: decoded.email
-        });
+        tx.update(ref, { status: 'approved', sellerId, approvedAt: admin.firestore.FieldValue.serverTimestamp(), approvedBy: decoded.email });
       });
-
       return reply(200, { success: true, sellerId });
     }
 
     if (data.action === 'reject') {
-      const ref = db.collection('sellerApplications')
-        .doc(String(data.applicationId || ''));
-      await ref.update({
-        status: 'rejected',
-        rejectedAt: admin.firestore.FieldValue.serverTimestamp(),
-        rejectedBy: decoded.email
-      });
+      const applicationId = text(data.applicationId, 160);
+      if (!validId(applicationId)) return reply(400, { error: 'Invalid application.' });
+      const ref = db.collection('sellerApplications').doc(applicationId);
+      const snap = await ref.get();
+      if (!snap.exists) return reply(404, { error: 'Application not found.' });
+      const app = snap.data();
+      await ref.update({ status: 'rejected', rejectedAt: admin.firestore.FieldValue.serverTimestamp(), rejectedBy: decoded.email });
+      if (app.uid) await db.collection('users').doc(app.uid).set({ sellerStatus: 'rejected' }, { merge: true });
+      return reply(200, { success: true });
+    }
+
+    if (data.action === 'list_products') {
+      const snap = await db.collection('products').orderBy('createdAt', 'desc').limit(250).get();
+      return reply(200, { products: snap.docs.map(cleanDoc) });
+    }
+
+    if (data.action === 'update_product') {
+      const id = text(data.productId, 150);
+      if (!validId(id)) return reply(400, { error: 'Invalid product.' });
+      const allowed = ['name','price','category','description','sellerName','sellerPhone','district','region','imageUrl','status'];
+      const changes = {};
+      for (const key of allowed) if (Object.prototype.hasOwnProperty.call(data.fields || {}, key)) changes[key] = data.fields[key];
+      if (Object.prototype.hasOwnProperty.call(changes, 'name')) changes.name = text(changes.name, 120);
+      if (Object.prototype.hasOwnProperty.call(changes, 'category')) changes.category = text(changes.category, 70);
+      if (Object.prototype.hasOwnProperty.call(changes, 'description')) changes.description = text(changes.description, 1500);
+      if (Object.prototype.hasOwnProperty.call(changes, 'sellerName')) changes.sellerName = text(changes.sellerName, 120);
+      if (Object.prototype.hasOwnProperty.call(changes, 'sellerPhone')) changes.sellerPhone = text(changes.sellerPhone, 35);
+      if (Object.prototype.hasOwnProperty.call(changes, 'district')) changes.district = text(changes.district, 80);
+      if (Object.prototype.hasOwnProperty.call(changes, 'region')) changes.region = text(changes.region, 40);
+      if (Object.prototype.hasOwnProperty.call(changes, 'imageUrl')) changes.imageUrl = text(changes.imageUrl, 1200);
+      if (Object.prototype.hasOwnProperty.call(changes, 'price')) {
+        changes.price = Number(changes.price);
+        if (!Number.isFinite(changes.price) || changes.price < 0) return reply(400, { error: 'Enter a valid product price.' });
+      }
+      if (Object.prototype.hasOwnProperty.call(changes, 'status') && !['published','hidden'].includes(changes.status)) return reply(400, { error: 'Invalid listing status.' });
+      if (!Object.keys(changes).length) return reply(400, { error: 'No valid product changes supplied.' });
+      changes.updatedAt = admin.firestore.FieldValue.serverTimestamp();
+      await db.collection('products').doc(id).update(changes);
+      return reply(200, { success: true });
+    }
+
+    if (data.action === 'delete_product') {
+      const id = text(data.productId, 150);
+      if (!validId(id)) return reply(400, { error: 'Invalid product.' });
+      await db.collection('products').doc(id).delete();
+      return reply(200, { success: true });
+    }
+
+    if (data.action === 'list_sellers') {
+      const snap = await db.collection('users').where('role', '==', 'seller').limit(250).get();
+      return reply(200, { sellers: snap.docs.map(cleanDoc) });
+    }
+
+    if (data.action === 'set_seller_access') {
+      const uid = text(data.uid, 150);
+      if (!validId(uid) || !['active','suspended'].includes(data.accountStatus)) return reply(400, { error: 'Invalid seller or account status.' });
+      const ref = db.collection('users').doc(uid);
+      const snap = await ref.get();
+      if (!snap.exists || snap.data().role !== 'seller') return reply(404, { error: 'Seller account not found.' });
+      await ref.set({ accountStatus: data.accountStatus, accessUpdatedAt: admin.firestore.FieldValue.serverTimestamp(), accessUpdatedBy: decoded.email }, { merge: true });
+      return reply(200, { success: true });
+    }
+
+    if (data.action === 'update_seller') {
+      const uid = text(data.uid, 150);
+      if (!validId(uid)) return reply(400, { error: 'Invalid seller account.' });
+      const ref = db.collection('users').doc(uid);
+      const snap = await ref.get();
+      if (!snap.exists || snap.data().role !== 'seller') return reply(404, { error: 'Seller account not found.' });
+      const allowed = ['name','phone','sellerType','category','region','district','town','description'];
+      const fields = {};
+      for (const key of allowed) if (Object.prototype.hasOwnProperty.call(data.fields || {}, key)) {
+        const limits = { name:120, phone:40, sellerType:60, category:80, region:40, district:80, town:100, description:1200 };
+        fields[key] = text(data.fields[key], limits[key]);
+      }
+      if (!Object.keys(fields).length) return reply(400, { error: 'No seller details were supplied.' });
+      fields.profileUpdatedAt = admin.firestore.FieldValue.serverTimestamp();
+      fields.profileUpdatedBy = decoded.email;
+      await ref.set(fields, { merge: true });
+      const applicationId = snap.data().sellerApplicationId;
+      if (applicationId) {
+        const appRef = db.collection('sellerApplications').doc(String(applicationId));
+        if ((await appRef.get()).exists) await appRef.set({ ...fields, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      }
       return reply(200, { success: true });
     }
 
     return reply(400, { error: 'Unknown action.' });
-  } catch (e) {
-    console.error(e);
-    return reply(500, {
-      error: 'Server error. Check Netlify function logs.'
-    });
+  } catch (error) {
+    console.error('KopeBuy owner function error:', error);
+    return reply(500, { error: 'Server error. Check Netlify function logs.' });
   }
 };

@@ -1,9 +1,9 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, updateProfile } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
-const $=s=>document.querySelector(s); const categories=['Electronics & Phones','Fashion & Clothing','Food & Groceries','Furniture & Home','Beauty & Cosmetics','Agriculture & Farm Products','Vehicles & Spare Parts','Building Materials','Property & Rentals','Restaurants & Food Services','Education & Services','Jobs & Opportunities','Other'];
+const $=s=>document.querySelector(s); let marketplaceProducts=[]; let activeDeskSection='sales'; let deskRecords=[]; const categories=['Electronics & Phones','Fashion & Clothing','Food & Groceries','Furniture & Home','Beauty & Cosmetics','Agriculture & Farm Products','Vehicles & Spare Parts','Building Materials','Property & Rentals','Restaurants & Food Services','Education & Services','Jobs & Opportunities','Other'];
 const icons=['▣','✦','◉','⌂','✿','♧','⌁','▤','⌂','♨','▧','↗','＋'];
 const districts=['Abim','Adjumani','Agago','Alebtong','Amolatar','Amudat','Amuria','Amuru','Apac','Arua','Budaka','Bududa','Bugiri','Buhweju','Buikwe','Bukedea','Bukomansimbi','Bukwo','Bulambuli','Buliisa','Bundibugyo','Bunyangabu','Bushenyi','Busia','Butaleja','Butambala','Butebo','Buvuma','Buyende','Dokolo','Fort Portal City','Gomba','Gulu','Hoima','Ibanda','Iganga','Isingiro','Jinja','Kaabong','Kabale','Kabarole','Kaberamaido','Kagadi','Kakumiro','Kalaki','Kalangala','Kaliro','Kalungu','Kampala','Kamuli','Kamwenge','Kanungu','Kapchorwa','Kapelebyong','Kasanda','Kasese','Katakwi','Kayunga','Kazo','Kibaale','Kiboga','Kikuube','Kiruhura','Kiryandongo','Kisoro','Kitagwenda','Kitgum','Koboko','Kole',' Kotido','Kumi','Kwania','Kween','Kyankwanzi','Kyegegwa','Kyenjojo','Kyotera','Lamwo','Lira','Luuka','Luwero','Lwengo','Lyantonde','Madi-Okollo','Manafwa','Maracha','Masaka','Masindi','Mayuge','Mbale','Mbarara','Mitooma','Mityana','Moroto','Moyo','Mpigi','Mubende','Mukono','Nabilatuk','Nakapiripirit','Nakaseke','Nakasongola','Namayingo','Namisindwa','Namutumba','Napak','Nebbi','Ngora','Ntoroko','Ntungamo','Nwoya','Obongi','Omoro','Otuke','Oyam','Pakwach','Pallisa','Rakai','Rubanda','Rubirizi','Rukiga','Rukungiri','Rwampara','Sembabule','Serere','Sheema','Sironko','Soroti','Terego','Tororo','Wakiso','Yumbe','Zombo'];
 function showToast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3600)}
@@ -14,15 +14,145 @@ function authForm(mode='login'){const login=mode==='login';return `<div class="a
 function sellerForm(){return `<div class="modal-kicker">KOPEBUY SELLER REGISTRATION</div><h2>Set up your seller profile</h2><p class="modal-sub">Complete your details once. You can submit the membership payment later from your seller dashboard.</p><form id="sellerForm" class="seller-registration-form"><label>Full name / registered business name<input name="name" required autocomplete="name" placeholder="Name shown to customers"></label><label>Email address<input name="email" type="email" required autocomplete="email" value="${esc(auth.currentUser?.email||'')}" placeholder="you@example.com" ${auth.currentUser?'readonly':''}></label><label>${auth.currentUser?'Account password (confirm)':'Create password'}<input name="password" type="password" minlength="6" ${auth.currentUser?'':'required'} autocomplete="new-password" placeholder="At least 6 characters"></label><label>Phone / WhatsApp number<input name="phone" type="tel" placeholder="07... or +256..." required></label><label>Seller type<select name="sellerType"><option>Individual seller</option><option>Business</option></select></label><label>Main product / service category<select name="category">${categories.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label><label>Region<select name="region" required><option value="">Choose region</option><option>Central</option><option>Eastern</option><option>Northern</option><option>Western</option></select></label><label>District<select name="district" required><option value="">Choose district</option>${districts.map(d=>`<option>${esc(d.trim())}</option>`).join('')}</select></label><label>Town / village<input name="town" required placeholder="Your town or village"></label><label class="seller-wide">About your shop / what you sell<textarea name="description" rows="3" required placeholder="Briefly describe your products or services"></textarea></label><button class="btn btn-primary full seller-wide" type="submit">Complete seller registration →</button></form><div class="form-note"><b>No payment is required at this stage.</b> Your profile is saved first. Membership is UGX 54,000 for six months and can be paid later. After registration, you can start adding products.</div>`}
 function paymentForm(appId){return `<div class="modal-kicker">APPLICATION CREATED</div><h2>One more step</h2><p class="modal-sub">Your registration is saved. Pay the membership fee, then submit your MoMo transaction ID for admin review.</p><div class="payment-card"><small>MEMBERSHIP FEE · 6 MONTHS</small><strong>UGX 54,000</strong><span>MTN MoMo Pay merchant code</span><b>79073383</b></div><form id="paymentForm"><label>MTN transaction ID<input name="transactionId" required placeholder="Enter transaction ID from your receipt"></label><button class="btn btn-primary full" type="submit">Submit payment reference</button></form><p class="form-note">Submitting a reference does not mean payment is verified. KopeBuy admin will check it and update your application.</p><button id="paymentLater" class="text-btn">I'll do this later</button>`}
 function statusView(data){let status=data?.status||'pending_payment';let title=status==='approved'?'Your seller account is approved':status==='rejected'?'Application needs attention':status==='payment_submitted'?'Payment reference received':'Complete your seller application';return `<div class="modal-kicker">SELLER APPLICATION</div><h2>${title}</h2><div class="status-pill">${esc(status.replaceAll('_',' ').toUpperCase())}</div><p class="modal-sub">${status==='approved'?`Your KopeBuy Login ID is <b>${esc(data.sellerId||'being prepared')}</b>. Log in using this ID and the password you created.`:status==='payment_submitted'?'Your transaction reference is waiting for admin verification. We will update your account after review.':'Your application is not approved yet. Follow the payment instructions or wait for the admin response.'}</p>${data?.sellerId?`<div class="seller-id-box">${esc(data.sellerId)}</div>`:''}<button class="btn btn-primary full" id="statusDone">Done</button>`}
-function dashboardView(user,profile){return `<div class="modal-kicker">MY KOPEBUY</div><h2>Hello, ${esc(profile?.name||user.displayName||'there')}</h2><div class="dash-grid"><div><small>ACCOUNT EMAIL</small><b>${esc(user.email||'')}</b></div><div><small>ACCOUNT TYPE</small><b>${profile?.role==='seller'?'Seller':'Buyer'}</b></div><div><small>SELLER STATUS</small><b>${esc(profile?.status||'Buyer account')}</b></div><div><small>SELLER LOGIN ID</small><b>${esc(profile?.sellerId||'Not assigned')}</b></div></div>${profile?.role==='seller'?'<button class="btn btn-primary full" id="sellerDashBtn">Open seller dashboard</button>':'<button class="btn btn-primary full" id="becomeSellerFromDash">Become a seller</button>'}<button class="btn btn-light full" id="logoutBtn">Log out</button>`}
-function sellerDash(profile){return `<div class="modal-kicker">SELLER STUDIO</div><h2>Your seller dashboard</h2><div class="dash-grid"><div><small>SELLER LOGIN ID</small><b>${esc(profile.sellerId||'Pending')}</b></div><div><small>MEMBERSHIP</small><b>${esc(profile.membershipStatus||'Pending')}</b></div><div><small>LOCATION</small><b>${esc([profile.district,profile.region].filter(Boolean).join(', '))}</b></div><div><small>PLAN</small><b>6 months · UGX 54,000</b></div></div><div class="dashboard-actions"><button class="btn btn-primary" id="addProductBtn">＋ Add product</button><button class="btn btn-light" id="myStatusBtn">Application status</button><button class="btn btn-light" id="membershipBtn">Membership payment</button></div><div id="sellerProducts" class="mini-list">Your product listings will appear here.</div><button class="btn btn-light full" id="logoutBtn">Log out</button>`}
+function dashboardView(user,profile){
+ const isSeller=profile?.role==='seller', isOwner=!!profile?.isOwner;
+ return `<div class="modal-kicker">YOUR KOPEBUY ACCOUNT</div><h2>Welcome, ${esc(profile?.name||user.displayName||'there')}.</h2><p class="modal-sub">Manage your KopeBuy account and marketplace activity from here.</p><div class="dash-grid"><div><small>ACCOUNT EMAIL</small><b>${esc(user.email||'')}</b></div><div><small>ACCOUNT TYPE</small><b>${isOwner?'Owner':isSeller?'Seller':'Buyer'}</b></div><div><small>SELLER STATUS</small><b>${esc(profile?.sellerStatus||profile?.status||(isSeller?'Seller profile':'Buyer account'))}</b></div><div><small>SELLER LOGIN ID</small><b>${esc(profile?.sellerId||'Not assigned')}</b></div></div>${isOwner?'<button class="btn btn-primary full" id="ownerConsoleBtn">Open Owner Console →</button>':isSeller?'<button class="btn btn-primary full" id="sellerDashBtn">Open Seller Studio →</button>':'<button class="btn btn-primary full" id="becomeSellerFromDash">Start selling on KopeBuy →</button>'}<button class="btn btn-light full" id="logoutBtn">Log out</button>`;
+}
+function sellerDash(profile){
+ const suspended=profile.accountStatus==='suspended';
+ return `<div class="modal-kicker">KOPEBUY SELLER SPACE</div><h2>Your Seller Studio</h2><p class="modal-sub">Manage your listings, business records and seller profile in one place.</p><div class="dash-grid"><div><small>SELLER LOGIN ID</small><b>${esc(profile.sellerId||'Not assigned')}</b></div><div><small>MEMBERSHIP</small><b>${esc(profile.membershipStatus||'Pending')}</b></div><div><small>LOCATION</small><b>${esc([profile.district,profile.region].filter(Boolean).join(', ')||'Not set')}</b></div><div><small>ACCOUNT ACCESS</small><b>${suspended?'Suspended':'Active'}</b></div></div>${suspended?'<div class="form-note">Your seller access is currently suspended. Contact KopeBuy support for assistance.</div>':''}<div class="dashboard-actions"><button class="btn btn-primary" id="addProductBtn" ${suspended?'disabled':''}>＋ Add product</button><button class="btn btn-light" id="businessDeskBtn" ${suspended?'disabled':''}>Business Desk</button><button class="btn btn-light" id="myStatusBtn">Application status</button><button class="btn btn-light" id="membershipBtn">Membership payment</button></div><h3 class="desk-section-title">Your product listings</h3><div id="sellerProducts" class="mini-list">Loading your listings…</div><button class="btn btn-light full" id="logoutBtn">Log out</button>`;
+}
 async function openLogin(){openModal(authForm('login'));bindAuth('login')}
 function bindAuth(mode){$('#authForm')?.addEventListener('submit',async e=>{e.preventDefault();let f=new FormData(e.target),email=f.get('email').trim().toLowerCase(),password=f.get('password');try{if(mode==='login'){let loginEmail=email;if(email.toLowerCase().startsWith('kope-')){const r=await fetch('/.netlify/functions/login-lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sellerId:email})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Login ID lookup failed.');loginEmail=d.email;}await signInWithEmailAndPassword(auth,loginEmail,password);closeModal();showToast('You are logged in.')}else{const cred=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(cred.user,{displayName:f.get('name')});await setDoc(doc(db,'users',cred.user.uid),{uid:cred.user.uid,name:f.get('name'),email,role:'buyer',createdAt:serverTimestamp()});closeModal();showToast('Account created successfully.')}}catch(err){showToast(friendlyError(err))}});$('#switchAuth')?.addEventListener('click',()=>{const next=mode==='login'?'register':'login';openModal(authForm(next));bindAuth(next)});$('#tabLogin')?.addEventListener('click',()=>{openModal(authForm('login'));bindAuth('login')});$('#tabRegister')?.addEventListener('click',()=>{openModal(authForm('register'));bindAuth('register')});$('#forgotBtn')?.addEventListener('click',async()=>{const email=$('#authForm [name=email]').value.trim();if(!email)return showToast('Enter your email address first.');try{await sendPasswordResetEmail(auth,email);showToast('Password reset email sent.')}catch(e){showToast(friendlyError(e))}})}
 function friendlyError(e){return ({'auth/invalid-credential':'Email or password is incorrect.','auth/email-already-in-use':'This email is already registered. No new account was created and you were not automatically logged in. Choose Log in and use your existing password. If you forgot it, use Forgot password.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-email':'Enter a valid email address.','auth/network-request-failed':'Check your internet connection.'})[e.code]||e.message||'Something went wrong.'}
-async function applySeller(e){e.preventDefault();const f=new FormData(e.target);let user=auth.currentUser;const email=String(user?.email||f.get('email')||'').trim().toLowerCase();try{if(user){if((user.email||'').toLowerCase()!==email)throw new Error('This email does not match the signed-in account. Log out and sign in with the correct email.')}else{if(!f.get('password'))throw new Error('Sign in first using your existing account, or enter a password to create a new account.');const cred=await createUserWithEmailAndPassword(auth,email,f.get('password'));user=cred.user;await updateProfile(user,{displayName:f.get('name')})}const id='app_'+user.uid;const existing=await getDoc(doc(db,'sellerApplications',id));const payload={uid:user.uid,name:f.get('name'),email,phone:f.get('phone'),sellerType:f.get('sellerType'),category:f.get('category'),region:f.get('region'),district:f.get('district').trim(),town:f.get('town'),description:f.get('description'),status:existing.exists()?(existing.data().status||'pending_payment'):'pending_payment',membershipFee:54000,membershipMonths:6,createdAt:existing.exists()?(existing.data().createdAt||serverTimestamp()):serverTimestamp(),updatedAt:serverTimestamp()};await setDoc(doc(db,'sellerApplications',id),payload,{merge:true});await setDoc(doc(db,'users',user.uid),{uid:user.uid,name:payload.name,email,phone:payload.phone,role:'seller',sellerStatus:'pending_payment',status:'active',sellerApplicationId:id, sellerType:payload.sellerType,category:payload.category,region:payload.region,district:payload.district,town:payload.town,description:payload.description,createdAt:serverTimestamp()},{merge:true});openModal(`<div class="modal-kicker">REGISTRATION COMPLETE</div><h2>Your seller profile is ready, ${esc(payload.name)}.</h2><div class="status-pill">MEMBERSHIP PAYMENT: LATER</div><p class="modal-sub">Your details have been saved. You can now open your Seller Studio and add products. Your listings will appear publicly on KopeBuy. Pay the six-month membership later from your dashboard.</p><div class="payment-card"><small>SELLER MEMBERSHIP · 6 MONTHS</small><strong>UGX 54,000</strong><span>MTN MoMo Pay merchant code</span><b>79073383</b></div><button class="btn btn-primary full" id="goSellerStudio">Open Seller Studio →</button><button class="btn btn-light full" id="payLaterClose">I'll pay later</button>`);$('#goSellerStudio').onclick=()=>openSellerDashboard(payload);$('#payLaterClose').onclick=()=>{closeModal();showToast('Your seller profile is saved. You can add products from your account.')};showToast('Seller registration successful.')}catch(err){if(err.code==='auth/email-already-in-use')showToast('This email already has an account. Log in first, then choose Become a seller. Your existing account is safe.');else showToast(friendlyError(err))}}
-async function openAccount(){if(!auth.currentUser)return openLogin();const user=auth.currentUser;let p={};try{const s=await getDoc(doc(db,'users',user.uid));if(s.exists())p=s.data()}catch{}openModal(dashboardView(user,p));$('#logoutBtn')?.addEventListener('click',async()=>{await signOut(auth);closeModal();showToast('You have logged out.')});$('#becomeSellerFromDash')?.addEventListener('click',()=>{openModal(sellerForm());$('#sellerForm').addEventListener('submit',applySeller)});$('#sellerDashBtn')?.addEventListener('click',()=>openSellerDashboard(p))}
-async function openSellerDashboard(profile){openModal(sellerDash(profile));$('#logoutBtn').onclick=async()=>{await signOut(auth);closeModal();showToast('You have logged out.')};$('#addProductBtn').onclick=()=>openProductForm();$('#membershipBtn').onclick=()=>{openModal(paymentForm('app_'+auth.currentUser.uid));const form=$('#paymentForm');form.onsubmit=async ev=>{ev.preventDefault();const tx=new FormData(form).get('transactionId').trim();try{await setDoc(doc(db,'sellerApplications','app_'+auth.currentUser.uid),{transactionId:tx,status:'payment_submitted',paymentSubmittedAt:serverTimestamp()},{merge:true});openModal('<h2>Payment reference submitted</h2><p class="modal-sub">Admin will review your transaction reference.</p><button class="btn btn-primary full" id="statusDone">Done</button>');$('#statusDone').onclick=closeModal}catch(err){showToast(friendlyError(err))}}};$('#myStatusBtn').onclick=async()=>{const a=await getDoc(doc(db,'sellerApplications','app_'+auth.currentUser.uid));openModal(statusView(a.exists()?a.data():{}));$('#statusDone').onclick=closeModal}}
-function openProductForm(){
+async function applySeller(e){e.preventDefault();const f=new FormData(e.target);let user=auth.currentUser;const email=String(user?.email||f.get('email')||'').trim().toLowerCase();try{if(user){if((user.email||'').toLowerCase()!==email)throw new Error('This email does not match the signed-in account. Log out and sign in with the correct email.')}else{if(!f.get('password'))throw new Error('Sign in first using your existing account, or enter a password to create a new account.');const cred=await createUserWithEmailAndPassword(auth,email,f.get('password'));user=cred.user;await updateProfile(user,{displayName:f.get('name')})}const id='app_'+user.uid;const existing=await getDoc(doc(db,'sellerApplications',id));const payload={uid:user.uid,name:f.get('name'),email,phone:f.get('phone'),sellerType:f.get('sellerType'),category:f.get('category'),region:f.get('region'),district:f.get('district').trim(),town:f.get('town'),description:f.get('description'),status:existing.exists()?(existing.data().status||'pending_payment'):'pending_payment',membershipFee:54000,membershipMonths:6,createdAt:existing.exists()?(existing.data().createdAt||serverTimestamp()):serverTimestamp(),updatedAt:serverTimestamp()};await setDoc(doc(db,'sellerApplications',id),payload,{merge:true});await setDoc(doc(db,'users',user.uid),{uid:user.uid,name:payload.name,email,phone:payload.phone,role:'seller',sellerStatus:'pending_payment',status:'active',sellerApplicationId:id, sellerType:payload.sellerType,category:payload.category,region:payload.region,district:payload.district,town:payload.town,description:payload.description,updatedAt:serverTimestamp()},{merge:true});openModal(`<div class="modal-kicker">REGISTRATION COMPLETE</div><h2>Your seller profile is ready, ${esc(payload.name)}.</h2><div class="status-pill">MEMBERSHIP PAYMENT: LATER</div><p class="modal-sub">Your details have been saved. You can now open your Seller Studio and add products. Your listings will appear publicly on KopeBuy. Pay the six-month membership later from your dashboard.</p><div class="payment-card"><small>SELLER MEMBERSHIP · 6 MONTHS</small><strong>UGX 54,000</strong><span>MTN MoMo Pay merchant code</span><b>79073383</b></div><button class="btn btn-primary full" id="goSellerStudio">Open Seller Studio →</button><button class="btn btn-light full" id="payLaterClose">I'll pay later</button>`);$('#goSellerStudio').onclick=()=>openSellerDashboard(payload);$('#payLaterClose').onclick=()=>{closeModal();showToast('Your seller profile is saved. You can add products from your account.')};showToast('Seller registration successful.')}catch(err){if(err.code==='auth/email-already-in-use')showToast('This email already has an account. Log in first, then choose Become a seller. Your existing account is safe.');else showToast(friendlyError(err))}}
+async function openAccount(){
+ if(!auth.currentUser)return openLogin();
+ const user=auth.currentUser;let p={};
+ try{const snap=await getDoc(doc(db,'users',user.uid));if(snap.exists())p=snap.data()}catch{}
+ p.isOwner=await isOwner(user);
+ openModal(dashboardView(user,p));
+ $('#logoutBtn')?.addEventListener('click',async()=>{await signOut(auth);closeModal();showToast('You have logged out.')});
+ $('#becomeSellerFromDash')?.addEventListener('click',()=>{openModal(sellerForm());$('#sellerForm').addEventListener('submit',applySeller)});
+ $('#sellerDashBtn')?.addEventListener('click',()=>openSellerDashboard(p));
+ $('#ownerConsoleBtn')?.addEventListener('click',()=>location.href='admin.html');
+}
+async function openSellerDashboard(profile){
+ const liveProfile={...profile};
+ openModal(sellerDash(liveProfile));
+ $('#logoutBtn').onclick=async()=>{await signOut(auth);closeModal();showToast('You have logged out.')};
+ $('#addProductBtn').onclick=()=>openProductForm();
+ $('#businessDeskBtn').onclick=()=>openBusinessDesk();
+ $('#membershipBtn').onclick=()=>{
+  openModal(paymentForm('app_'+auth.currentUser.uid));
+  const form=$('#paymentForm');
+  form.onsubmit=async ev=>{ev.preventDefault();const tx=new FormData(form).get('transactionId').trim();try{await setDoc(doc(db,'sellerApplications','app_'+auth.currentUser.uid),{transactionId:tx,status:'payment_submitted',paymentSubmittedAt:serverTimestamp()},{merge:true});openModal('<h2>Payment reference submitted</h2><p class="modal-sub">Your reference is saved for admin review. It is not automatically verified.</p><button class="btn btn-primary full" id="statusDone">Done</button>');$('#statusDone').onclick=closeModal}catch(err){showToast(friendlyError(err))}};
+ };
+ $('#myStatusBtn').onclick=async()=>{const a=await getDoc(doc(db,'sellerApplications','app_'+auth.currentUser.uid));openModal(statusView(a.exists()?a.data():{}));$('#statusDone').onclick=closeModal};
+ await loadSellerProducts();
+}
+async function loadSellerProducts(){
+ const box=$('#sellerProducts');if(!box||!auth.currentUser)return;
+ try{
+  const snap=await getDocs(query(collection(db,'products'),where('sellerUid','==',auth.currentUser.uid),limit(100)));
+  if(!snap.size){box.textContent='No products yet. Use Add product to publish your first listing.';return}
+  box.innerHTML=snap.docs.map(d=>{const p=d.data();return `<div class="desk-record"><div><b>${esc(p.name||'Untitled product')}</b><small>UGX ${Number(p.price||0).toLocaleString()} · ${esc(p.category||'')} · ${esc(p.status||'published')}</small></div><div class="admin-actions"><button class="btn btn-light" data-seller-edit="${esc(d.id)}">Edit</button><button class="btn btn-light" data-seller-toggle="${esc(d.id)}" data-status="${p.status==='published'?'hidden':'published'}">${p.status==='published'?'Hide':'Publish'}</button><button class="btn btn-light" data-seller-delete="${esc(d.id)}">Remove</button></div></div>`}).join('');
+  box.querySelectorAll('[data-seller-edit]').forEach(b=>b.onclick=()=>editOwnProduct(b.dataset.sellerEdit));
+  box.querySelectorAll('[data-seller-toggle]').forEach(b=>b.onclick=async()=>{try{await businessRequest({action:'set_product_status',productId:b.dataset.sellerToggle,status:b.dataset.status});await loadSellerProducts();await loadProducts();showToast('Listing status updated.')}catch(e){showToast(friendlyError(e))}});
+  box.querySelectorAll('[data-seller-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this product listing?'))return;try{await businessRequest({action:'delete_product',productId:b.dataset.sellerDelete});await loadSellerProducts();await loadProducts();showToast('Product removed.')}catch(e){showToast(friendlyError(e))}});
+ }catch(e){box.textContent='Could not load your products: '+friendlyError(e)}
+}
+async function editOwnProduct(id){
+ const snap=await getDoc(doc(db,'products',id));if(!snap.exists()||snap.data().sellerUid!==auth.currentUser?.uid)return showToast('Product not found in your listings.');
+ const p=snap.data();
+ openModal(`<div class="modal-kicker">SELLER STUDIO</div><h2>Edit product</h2><form id="ownEditProduct"><label>Product name<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>Price (UGX)<input name="price" type="number" min="0" value="${esc(p.price)}" required></label><label>Category<input name="category" value="${esc(p.category)}" required></label><label>Description<textarea name="description" rows="3" required>${esc(p.description)}</textarea></label><button class="btn btn-primary full" type="submit">Save changes</button></form>`);
+ $('#ownEditProduct').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await businessRequest({action:'edit_product',productId:id,fields:{name:String(f.get('name')).trim(),price:Number(f.get('price')),category:String(f.get('category')).trim(),description:String(f.get('description')).trim()}});openSellerDashboard((await getDoc(doc(db,'users',auth.currentUser.uid))).data());await loadProducts();showToast('Product updated.')}catch(err){showToast(friendlyError(err))}};
+}
+
+async function businessRequest(payload){
+ const user=auth.currentUser;if(!user)throw new Error('Please log in again.');
+ const token=await user.getIdToken();
+ const response=await fetch('/.netlify/functions/business',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(payload)});
+ const body=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(body.error||'Business Desk request failed.');
+ return body;
+}
+const deskNames={sales:'Sales records',expenses:'Expenses',stock:'Stock management',notes:'Business notes',customers:'Customer records',calculations:'Saved calculations',reports:'Profit & loss'};
+function deskForm(type,record={}){
+ const date=record.date||new Date().toISOString().slice(0,10),v=k=>esc(record[k]??'');
+ const fields={
+ sales:`<label>Product / service<input name="item" required maxlength="120" value="${v('item')}"></label><label>Quantity<input name="quantity" type="number" min="0.01" step="any" required value="${v('quantity')}"></label><label>Unit price (UGX)<input name="unitPrice" type="number" min="0" step="any" required value="${v('unitPrice')}"></label><label>Customer name<input name="customer" maxlength="120" value="${v('customer')}"></label><label class="wide">Date<input name="date" type="date" value="${esc(date)}"></label><label class="wide">Notes<textarea name="notes" maxlength="500">${v('notes')}</textarea></label>`,
+ expenses:`<label>Expense category<input name="category" required placeholder="Transport, rent, supplies…" value="${v('category')}"></label><label>Amount (UGX)<input name="amount" type="number" min="0" step="any" required value="${v('amount')}"></label><label class="wide">Description<input name="description" required maxlength="240" value="${v('description')}"></label><label class="wide">Date<input name="date" type="date" value="${esc(date)}"></label>`,
+ stock:`<label>Item name<input name="item" required maxlength="120" value="${v('item')}"></label><label>SKU / reference<input name="sku" maxlength="60" value="${v('sku')}"></label><label>Quantity in stock<input name="quantity" type="number" min="0" step="any" required value="${v('quantity')}"></label><label>Unit cost (UGX)<input name="unitCost" type="number" min="0" step="any" required value="${v('unitCost')}"></label><label class="wide">Selling price (UGX)<input name="sellingPrice" type="number" min="0" step="any" required value="${v('sellingPrice')}"></label>`,
+ notes:`<label class="wide">Note title<input name="title" required maxlength="120" value="${v('title')}"></label><label class="wide">Note<textarea name="body" rows="4" maxlength="3000">${v('body')}</textarea></label>`,
+ customers:`<label>Customer name<input name="name" required maxlength="120" value="${v('name')}"></label><label>Phone number<input name="phone" maxlength="40" value="${v('phone')}"></label><label>Email<input name="email" type="email" maxlength="160" value="${v('email')}"></label><label>Location<input name="location" maxlength="140" value="${v('location')}"></label><label class="wide">Customer notes<textarea name="notes" maxlength="500">${v('notes')}</textarea></label>`,
+ calculations:`<label>Calculation name<input name="label" maxlength="120" value="${v('label')}" placeholder="e.g. Wholesale total"></label><label>First number<input name="first" type="number" step="any" required value="${v('first')}"></label><label>Operation<select name="operator"><option value="+" ${record.operator==='+'||!record.operator?'selected':''}>Add (+)</option><option value="-" ${record.operator==='-'?'selected':''}>Subtract (−)</option><option value="*" ${record.operator==='*'?'selected':''}>Multiply (×)</option><option value="/" ${record.operator==='/'?'selected':''}>Divide (÷)</option></select></label><label>Second number<input name="second" type="number" step="any" required value="${v('second')}"></label>`
+ };
+ return '<form id="deskRecordForm" class="desk-form">'+fields[type]+'<button class="btn btn-primary full wide" type="submit">Save changes</button></form>';
+}
+function deskRecordCard(type,r){
+ let title='',meta='',amount='';
+ if(type==='sales'){title=r.item;meta=(r.quantity||0)+' × UGX '+Number(r.unitPrice||0).toLocaleString()+' · '+(r.customer||'No customer')+' · '+(r.date||'');amount='UGX '+Number(r.total||0).toLocaleString()}
+ if(type==='expenses'){title=r.description;meta=(r.category||'Expense')+' · '+(r.date||'');amount='− UGX '+Number(r.amount||0).toLocaleString()}
+ if(type==='stock'){title=r.item;meta='SKU: '+(r.sku||'—')+' · Cost: UGX '+Number(r.unitCost||0).toLocaleString()+' · Sale: UGX '+Number(r.sellingPrice||0).toLocaleString();amount='Qty '+Number(r.quantity||0).toLocaleString()}
+ if(type==='notes'){title=r.title;meta=(r.body||'').slice(0,190)}
+ if(type==='customers'){title=r.name;meta=[r.phone,r.email,r.location].filter(Boolean).join(' · ')}
+ if(type==='calculations'){title=r.label||'Saved calculation';meta=r.first+' '+r.operator+' '+r.second;amount='= '+Number(r.result||0).toLocaleString()}
+ return `<div class="desk-record"><div><b>${esc(title||'Record')}</b><small>${esc(meta)}</small></div><div class="desk-record-end">${amount?'<strong>'+esc(amount)+'</strong>':''}<button data-desk-edit="${esc(r.id)}" data-desk-type="${type}">Edit</button><button data-desk-delete="${esc(r.id)}" data-desk-type="${type}">Delete</button></div></div>`;
+}
+async function showDeskSection(type){
+ activeDeskSection=type;
+ const panel=$('#deskPanel');if(!panel)return;
+ document.querySelectorAll('[data-desk-section]').forEach(b=>b.classList.toggle('active',b.dataset.deskSection===type));
+ panel.innerHTML='<div class="admin-empty">Loading '+esc(deskNames[type])+'…</div>';
+ try{
+  if(type==='reports'){
+   const [sales,expenses]=await Promise.all([businessRequest({action:'list',type:'sales'}),businessRequest({action:'list',type:'expenses'})]);
+   const revenue=(sales.records||[]).reduce((n,r)=>n+Number(r.total||0),0),costs=(expenses.records||[]).reduce((n,r)=>n+Number(r.amount||0),0);
+   panel.innerHTML='<div class="desk-summary"><div><small>TOTAL SALES</small><b>UGX '+revenue.toLocaleString()+'</b></div><div><small>TOTAL EXPENSES</small><b>UGX '+costs.toLocaleString()+'</b></div><div><small>NET RESULT</small><b>UGX '+(revenue-costs).toLocaleString()+'</b></div></div><p class="admin-note">This report uses the sales and expense records saved in your Business Desk. It is a simple record-based result, not a bank balance.</p><div class="desk-record"><div><b>Sales records</b><small>'+sales.records.length+' saved record(s)</small></div><strong>UGX '+revenue.toLocaleString()+'</strong></div><div class="desk-record"><div><b>Expense records</b><small>'+expenses.records.length+' saved record(s)</small></div><strong>UGX '+costs.toLocaleString()+'</strong></div>';
+   return;
+  }
+  const d=await businessRequest({action:'list',type}),records=d.records||[];deskRecords=records;
+  let summary='';
+  if(type==='sales'){const total=records.reduce((n,r)=>n+Number(r.total||0),0);summary='<div class="desk-summary"><div><small>RECORDS</small><b>'+records.length+'</b></div><div><small>SALES VALUE</small><b>UGX '+total.toLocaleString()+'</b></div></div>'}
+  if(type==='expenses'){const total=records.reduce((n,r)=>n+Number(r.amount||0),0);summary='<div class="desk-summary"><div><small>RECORDS</small><b>'+records.length+'</b></div><div><small>EXPENSE TOTAL</small><b>UGX '+total.toLocaleString()+'</b></div></div>'}
+  if(type==='stock'){const count=records.reduce((n,r)=>n+Number(r.quantity||0),0);summary='<div class="desk-summary"><div><small>STOCK ITEMS</small><b>'+records.length+'</b></div><div><small>UNITS ON HAND</small><b>'+count.toLocaleString()+'</b></div></div>'}
+  panel.innerHTML=summary+'<button class="btn btn-primary full" id="showDeskForm">＋ Add '+(type==='notes'?'note':type==='calculations'?'calculation':type==='stock'?'stock item':type==='customers'?'customer':'record')+'</button><div id="deskFormWrap" hidden>'+deskForm(type)+'</div><div class="desk-record-list">'+(records.length?records.map(r=>deskRecordCard(type,r)).join(''):'<div class="admin-empty">No '+deskNames[type].toLowerCase()+' saved yet. Add your first record above.</div>')+'</div>';
+  $('#showDeskForm').onclick=()=>{$('#deskFormWrap').hidden=!$('#deskFormWrap').hidden};
+  $('#deskRecordForm').onsubmit=async e=>{
+    e.preventDefault();const f=new FormData(e.target),record=Object.fromEntries(f.entries());
+    for(const key of ['quantity','unitPrice','amount','unitCost','sellingPrice','first','second'])if(record[key]!==undefined)record[key]=Number(record[key]);
+    if(type==='calculations'){
+      const a=record.first,b=record.second;
+      if(record.operator==='/'&&b===0)return showToast('Cannot divide by zero.');
+      record.result=record.operator==='+'?a+b:record.operator==='-'?a-b:record.operator==='*'?a*b:a/b;
+    }
+    try{await businessRequest({action:'create',type,record});showToast('Record saved.');await showDeskSection(type)}catch(err){showToast(err.message||'Could not save record.')}
+  };
+  panel.querySelectorAll('[data-desk-edit]').forEach(b=>b.onclick=()=>editDeskRecord(b.dataset.deskType,b.dataset.deskEdit));
+  panel.querySelectorAll('[data-desk-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this saved record?'))return;try{await businessRequest({action:'delete',type:b.dataset.deskType,id:b.dataset.deskDelete});await showDeskSection(type)}catch(err){showToast(err.message)}});
+ }catch(err){panel.innerHTML='<div class="admin-empty">'+esc(err.message||'Could not load records.')+'</div>'}
+}
+async function editDeskRecord(type,id){
+ const record=deskRecords.find(r=>r.id===id);if(!record)return showToast('Record not found.');
+ const panel=$('#deskPanel');
+ panel.innerHTML='<button class="btn btn-light" id="cancelDeskEdit">← Back to '+esc(deskNames[type])+'</button><h3 class="desk-section-title">Edit saved record</h3>'+deskForm(type,record);
+ $('#cancelDeskEdit').onclick=()=>showDeskSection(type);
+ $('#deskRecordForm').onsubmit=async e=>{
+  e.preventDefault();const f=new FormData(e.target),recordData=Object.fromEntries(f.entries());
+  for(const key of ['quantity','unitPrice','amount','unitCost','sellingPrice','first','second'])if(recordData[key]!==undefined)recordData[key]=Number(recordData[key]);
+  if(type==='calculations'){const a=recordData.first,b=recordData.second;if(recordData.operator==='/'&&b===0)return showToast('Cannot divide by zero.');recordData.result=recordData.operator==='+'?a+b:recordData.operator==='-'?a-b:recordData.operator==='*'?a*b:a/b}
+  try{await businessRequest({action:'update',type,id,record:recordData});showToast('Record updated.');await showDeskSection(type)}catch(err){showToast(err.message||'Could not update record.')}
+ };
+}
+function openBusinessDesk(){
+ openModal('<div class="modal-kicker">SELLER BUSINESS TOOLS</div><h2>Business Desk</h2><p class="modal-sub">Keep your sales, expenses, stock, customers and business notes organised.</p><div class="desk-tabs">'+['sales','expenses','stock','notes','customers','calculations','reports'].map(t=>'<button data-desk-section="'+t+'">'+deskNames[t]+'</button>').join('')+'</div><div id="deskPanel" class="desk-panel"></div>');
+ document.querySelectorAll('[data-desk-section]').forEach(b=>b.onclick=()=>showDeskSection(b.dataset.deskSection));
+ showDeskSection('sales');
+}
+async function openProductForm(){
+  const sessionUser=auth.currentUser;if(!sessionUser){showToast('Please log in again.');return;}
+  const sessionProfile=await getDoc(doc(db,'users',sessionUser.uid));if(sessionProfile.exists()&&sessionProfile.data().accountStatus==='suspended'){showToast('Your seller access is suspended. Contact KopeBuy support.');return;}
   openModal(`<div class="modal-kicker">SELLER STUDIO</div><h2>Add a product</h2><p class="modal-sub">Create a listing for customers to discover. Product photos are optional.</p><form id="productForm" novalidate><label>Product name<input name="name" required maxlength="120" placeholder="Enter product name"></label><label>Price (UGX)<input name="price" type="number" min="0" step="1" required placeholder="Enter price"></label><label>Category<select name="category" id="productCategory">${categories.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label><label id="customCategoryWrap" hidden>Custom category name<input name="customCategory" id="customCategory" maxlength="60" placeholder="Type your category"></label><label>Description<textarea name="description" rows="3" required maxlength="1500" placeholder="Describe your product"></textarea></label><label>Product photo (optional)<input name="imageFile" type="file" accept="image/*"></label><p id="productFormMessage" class="form-note" role="status" aria-live="polite">Complete the details, then tap Publish product.</p><button class="btn btn-primary full" id="publishProductBtn" type="submit">Publish product on KopeBuy</button></form>`);
   const form=$('#productForm'), category=$('#productCategory'), customWrap=$('#customCategoryWrap'), customInput=$('#customCategory'), button=$('#publishProductBtn'), message=$('#productFormMessage');
   category.addEventListener('change',()=>{const isOther=category.value==='Other';customWrap.hidden=!isOther;customInput.required=isOther;if(!isOther)customInput.value='';});
@@ -48,8 +178,7 @@ function openProductForm(){
         const ud=await up.json();if(!up.ok)throw new Error(ud.error?.message||'Photo upload failed. You can try again without a photo.');imageUrl=ud.secure_url||'';
       }
       message.textContent='Publishing your product…';
-      const id=crypto.randomUUID();
-      await setDoc(doc(db,'products',id),{id,sellerUid:user.uid,name,price,category:categoryName,description,imageUrl,sellerName:p.data().name||user.displayName||'KopeBuy seller',sellerPhone:p.data().phone||'',district:p.data().district||'',region:p.data().region||'',status:'published',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+      await businessRequest({action:'publish_product',product:{name,price,category:categoryName,description,imageUrl}});
       showToast('Product published on KopeBuy.');
       openSellerDashboard(p.data());
     }catch(err){
@@ -59,20 +188,74 @@ function openProductForm(){
     }
   });
 }
-async function loadProducts(){try{const q=query(collection(db,'products'),where('status','==','published'),limit(24));const snap=await getDocs(q);const items=snap.docs.map(d=>d.data());const grid=$('#productGrid');if(!items.length)return;grid.innerHTML=items.map(p=>`<article class="product-card"><div class="product-image">${p.imageUrl?`<img src="${esc(p.imageUrl)}" alt="${esc(p.name)}">`:'<span>✦</span>'}</div><div class="product-info"><small>${esc(p.category||'Marketplace')}</small><h3>${esc(p.name)}</h3><b>UGX ${Number(p.price||0).toLocaleString()}</b><p>${esc((p.description||'').slice(0,85))}</p><div class="product-contact">${p.sellerPhone?`<a class="phone-link" href="tel:${esc(p.sellerPhone)}">Call seller</a><a target="_blank" rel="noopener" href="https://wa.me/${esc(String(p.sellerPhone).replace(/[^0-9]/g,''))}">WhatsApp</a>`:''}</div></div></article>`).join('')}catch(e){console.warn('Products unavailable until Firestore is configured',e)}}
-function renderCategories(){const grid=$('#categoryGrid');grid.innerHTML=categories.map((c,i)=>`<button class="category-card" data-category="${esc(c)}"><span class="category-icon">${icons[i]}</span><b>${esc(c)}</b><span class="category-arrow">↗</span></button>`).join('');grid.querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#categoryFilter').value=b.dataset.category;$('#searchInput').focus();location.hash='discover'}) ;$('#categoryFilter').innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option>${esc(c)}</option>`).join('')}
-async function updateAuthUI(user){
-  $('#headerLogin').classList.toggle('hidden',!!user);
-  $('#headerJoin').classList.toggle('hidden',!!user);
-  $('#accountToggle').classList.toggle('hidden',!user);
-  $('#accountIdentity').textContent=user?`Signed in as ${user.displayName||user.email}`:'';
-  const hero=$('#heroSellerBtn'), banner=$('#sellerApplyBtn'), nav=document.querySelector('.desktop-nav a[href="#sell"]');
-  let profile={};
-  if(user){try{const snap=await getDoc(doc(db,'users',user.uid));if(snap.exists())profile=snap.data()}catch(err){console.warn('Could not load seller status',err)}}
-  const verifiedSeller=!!user&&profile.role==='seller'&&profile.sellerStatus==='approved';
-  const action=()=>verifiedSeller?openSellerDashboard(profile):(openModal(sellerForm()),$('#sellerForm').addEventListener('submit',applySeller));
-  if(hero){hero.textContent=verifiedSeller?'Open Seller Studio →':'Start selling';hero.href=verifiedSeller?'#':'#sell';hero.onclick=verifiedSeller?(e=>{e.preventDefault();action()}):null}
-  if(banner){banner.textContent=verifiedSeller?'Open Seller Studio →':'Become a seller →';banner.href=verifiedSeller?'#':'#';banner.onclick=e=>{e.preventDefault();action()}}
-  if(nav){nav.textContent=verifiedSeller?'Seller Studio':'Become a seller';nav.href=verifiedSeller?'#':'#sell';nav.onclick=verifiedSeller?(e=>{e.preventDefault();action()}):null}
+function renderProductCards(items){
+ const grid=$('#productGrid');
+ if(!items.length){grid.innerHTML='<div class="empty-state"><div class="empty-icon">⌕</div><h3>No matching products yet</h3><p>Try a different keyword, category or location.</p></div>';return}
+ grid.innerHTML=items.map(p=>'<article class="product-card"><div class="product-image">'+(p.imageUrl?'<img loading="lazy" src="'+esc(p.imageUrl)+'" alt="'+esc(p.name)+'">':'<span>✦</span>')+'</div><div class="product-info"><small>'+esc(p.category||'Marketplace')+' · '+esc(p.district||p.region||'Uganda')+'</small><h3>'+esc(p.name)+'</h3><b>UGX '+Number(p.price||0).toLocaleString()+'</b><p>'+esc((p.description||'').slice(0,100))+'</p><div class="product-contact">'+(p.sellerPhone?'<a class="phone-link" href="tel:'+esc(p.sellerPhone)+'">Call seller</a><a target="_blank" rel="noopener" href="https://wa.me/'+esc(String(p.sellerPhone).replace(/[^0-9]/g,''))+'">WhatsApp</a>':'<span>Contact seller for details</span>')+'</div></div></article>').join('');
 }
-$('#headerLogin').onclick=openLogin;$('#headerJoin').onclick=()=>{openModal(authForm('register'));bindAuth('register')};$('#accountToggle').onclick=()=>$('#accountMenu').classList.toggle('hidden');$('#menuLogout').onclick=async()=>{await signOut(auth);$('#accountMenu').classList.add('hidden');showToast('You have logged out.')};$('#accountMenu').querySelector('[data-view="dashboard"]').onclick=openAccount;$('#accountMenu').querySelector('[data-view="seller"]').onclick=openAccount;$('#sellerApplyBtn').onclick=e=>{e.preventDefault();openModal(sellerForm());$('#sellerForm').addEventListener('submit',applySeller)};$('#modalClose').onclick=closeModal;$('#modalBackdrop').onclick=e=>{if(e.target.id==='modalBackdrop')closeModal()};$('#clearFilters').onclick=()=>{$('#searchInput').value='';$('#categoryFilter').value='';$('#regionFilter').value='';$('#districtFilter').value=''};$('#searchBtn').onclick=()=>showToast('Search is ready. Search the latest published listings.');$('#year').textContent=new Date().getFullYear();renderCategories();onAuthStateChanged(auth,user=>updateAuthUI(user));loadProducts();
+function applyMarketplaceFilters(){
+ const term=($('#searchInput').value||'').trim().toLowerCase(),category=$('#categoryFilter').value,region=$('#regionFilter').value,district=($('#districtFilter').value||'').trim().toLowerCase();
+ const found=marketplaceProducts.filter(p=>{
+  const hay=[p.name,p.description,p.category,p.sellerName,p.district,p.region].join(' ').toLowerCase();
+  return (!term||hay.includes(term))&&(!category||p.category===category)&&(!region||p.region===region)&&(!district||String(p.district||'').toLowerCase().includes(district));
+ });
+ renderProductCards(found);
+}
+async function loadProducts(){
+ try{
+  const q=query(collection(db,'products'),where('status','==','published'),limit(100));
+  const snap=await getDocs(q);marketplaceProducts=snap.docs.map(d=>({...d.data(),id:d.id}));
+  applyMarketplaceFilters();
+ }catch(e){console.warn('Products unavailable until Firestore is configured',e)}
+}
+function renderCategories(){const grid=$('#categoryGrid');grid.innerHTML=categories.map((c,i)=>`<button class="category-card" data-category="${esc(c)}"><span class="category-icon">${icons[i]}</span><b>${esc(c)}</b><span class="category-arrow">↗</span></button>`).join('');grid.querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#categoryFilter').value=b.dataset.category;$('#searchInput').focus();location.hash='discover'}) ;$('#categoryFilter').innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option>${esc(c)}</option>`).join('')}
+async function isOwner(user){
+ if(!user)return false;
+ try{
+  const token=await user.getIdToken();
+  const response=await fetch('/.netlify/functions/admin',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({action:'whoami'})});
+  return response.ok&&(await response.json()).isOwner===true;
+ }catch{return false}
+}
+async function updateAuthUI(user){
+ $('#headerLogin').classList.toggle('hidden',!!user);
+ $('#headerJoin').classList.toggle('hidden',!!user);
+ $('#accountToggle').classList.toggle('hidden',!user);
+ $('#accountIdentity').textContent=user?'Signed in as '+(user.displayName||user.email):'';
+ let profile={},owner=false;
+ if(user){
+  try{const snap=await getDoc(doc(db,'users',user.uid));if(snap.exists())profile=snap.data()}catch(err){console.warn('Could not load account profile',err)}
+  owner=await isOwner(user);
+ }
+ const seller=!!user&&profile.role==='seller',verifiedSeller=seller&&(profile.sellerStatus==='approved'||profile.status==='approved');
+ const suspended=seller&&profile.accountStatus==='suspended';
+ const sellerAction=()=>openSellerDashboard(profile);
+ const ownerAction=()=>location.href='admin.html';
+ const hero=$('#heroSellerBtn'),banner=$('#sellerApplyBtn'),nav=$('#sellerNavLink');
+ const label=owner?'Open Owner Console →':seller?'Open Seller Studio →':'Start selling';
+ const action=owner?ownerAction:seller?sellerAction:()=>{openModal(sellerForm());$('#sellerForm').addEventListener('submit',applySeller)};
+ [hero,banner].filter(Boolean).forEach(el=>{el.textContent=owner?'Owner Console →':seller?'Open Seller Studio →':'Become a seller →';el.href=owner?'admin.html':seller?'#':(el===hero?'#sell':'#');el.onclick=e=>{if(owner||seller){e.preventDefault();(owner?ownerAction:sellerAction)() }else if(el===banner){e.preventDefault();action()}}});
+ if(hero&&!owner&&!seller){hero.textContent='Start selling';hero.href='#sell';hero.onclick=null}
+ if(nav){nav.textContent=owner?'Owner Console':seller?'Seller Studio':'Sell on KopeBuy';nav.href=owner?'admin.html':seller?'#':'#sell';nav.onclick=owner?(e=>{e.preventDefault();ownerAction()}):seller?(e=>{e.preventDefault();sellerAction()}):null}
+ $('#menuOwnerLink').hidden=!owner;$('#menuSellerLink').hidden=!seller;
+ $('#menuSellerLink').textContent=suspended?'Seller account (suspended)':'Seller Studio';
+}
+
+$('#headerLogin').onclick=openLogin;
+$('#headerJoin').onclick=()=>{openModal(authForm('register'));bindAuth('register')};
+$('#accountToggle').onclick=()=>$('#accountMenu').classList.toggle('hidden');
+$('#menuLogout').onclick=async()=>{await signOut(auth);$('#accountMenu').classList.add('hidden');showToast('You have logged out.')};
+$('#accountMenu').querySelector('[data-view="dashboard"]').onclick=openAccount;
+$('#menuSellerLink').onclick=async()=>{if(!auth.currentUser)return openLogin();const p=await getDoc(doc(db,'users',auth.currentUser.uid));if(p.exists())openSellerDashboard(p.data())};
+$('#menuOwnerLink').onclick=()=>{location.href='admin.html'};
+$('#sellerApplyBtn').onclick=e=>{if(!auth.currentUser||!$('#sellerApplyBtn').textContent.includes('Seller Studio')){e.preventDefault();openModal(sellerForm());$('#sellerForm').addEventListener('submit',applySeller)}};
+$('#modalClose').onclick=closeModal;
+$('#modalBackdrop').onclick=e=>{if(e.target.id==='modalBackdrop')closeModal()};
+$('#clearFilters').onclick=()=>{$('#searchInput').value='';$('#categoryFilter').value='';$('#regionFilter').value='';$('#districtFilter').value='';applyMarketplaceFilters()};
+$('#searchBtn').onclick=applyMarketplaceFilters;
+$('#searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')applyMarketplaceFilters()});
+$('#regionFilter').onchange=applyMarketplaceFilters;$('#districtFilter').addEventListener('keydown',e=>{if(e.key==='Enter')applyMarketplaceFilters()});
+$('#year').textContent=new Date().getFullYear();
+renderCategories();
+onAuthStateChanged(auth,user=>updateAuthUI(user));
+loadProducts();

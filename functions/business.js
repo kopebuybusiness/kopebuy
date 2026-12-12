@@ -1,0 +1,146 @@
+const admin = require('firebase-admin');
+if (!admin.apps.length) {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is missing');
+  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
+}
+const db = admin.firestore();
+const headers = {
+  'Access-Control-Allow-Origin': 'https://kopebuy.netlify.app',
+  'Vary': 'Origin',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Content-Type': 'application/json'
+};
+const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
+const allowed = new Set(['sales','expenses','stock','notes','customers','calculations']);
+const text = (v, n=250) => String(v ?? '').trim().slice(0,n);
+const stamp = value => value && typeof value.toDate === 'function' ? value.toDate().toISOString() : value || null;
+const mapDoc = d => { const x=d.data()||{}; return {id:d.id,...x,createdAt:stamp(x.createdAt),updatedAt:stamp(x.updatedAt)}; };
+const number = (v, label) => {
+  const n=Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > 1000000000000) throw new Error('Enter a valid ' + label + '.');
+  return n;
+};
+function clean(type, input) {
+  const x=input||{};
+  if (type==='sales') {
+    const quantity=number(x.quantity,'quantity');
+    const unitPrice=number(x.unitPrice,'unit price');
+    return { item:text(x.item,120), quantity, unitPrice, total:quantity*unitPrice, customer:text(x.customer,120), date:text(x.date,20), notes:text(x.notes,500) };
+  }
+  if (type==='expenses') return { category:text(x.category,100), description:text(x.description,240), amount:number(x.amount,'amount'), date:text(x.date,20) };
+  if (type==='stock') return { item:text(x.item,120), sku:text(x.sku,60), quantity:number(x.quantity,'quantity'), unitCost:number(x.unitCost,'unit cost'), sellingPrice:number(x.sellingPrice,'selling price') };
+  if (type==='notes') return { title:text(x.title,120), body:text(x.body,3000) };
+  if (type==='customers') return { name:text(x.name,120), phone:text(x.phone,40), email:text(x.email,160), location:text(x.location,140), notes:text(x.notes,500) };
+  if (type==='calculations') return { label:text(x.label,120), first:signedNumber(x.first,'first number'), operator:['+','-','*','/'].includes(x.operator)?x.operator:'+', second:signedNumber(x.second,'second number'), result:signedNumber(x.result,'calculation result') };
+  throw new Error('Unknown Business Desk section.');
+}
+
+exports.handler = async event => {
+  if (event.httpMethod==='OPTIONS') return reply(200,{});
+  if (event.httpMethod!=='POST') return reply(405,{error:'POST required'});
+  try {
+    const authHeader=event.headers.authorization||event.headers.Authorization||'';
+    const token=authHeader.replace(/^Bearer\\s+/i,'');
+    if (!token) return reply(401,{error:'Sign in first.'});
+    const decoded=await admin.auth().verifyIdToken(token);
+    const profileSnap=await db.collection('users').doc(decoded.uid).get();
+    if (!profileSnap.exists || profileSnap.data().role!=='seller') return reply(403,{error:'Seller account access required.'});
+    if (profileSnap.data().accountStatus==='suspended') return reply(403,{error:'This seller account is currently suspended. Contact KopeBuy support.'});
+    if (profileSnap.data().sellerStatus==='rejected') return reply(403,{error:'Your seller application was rejected. Contact KopeBuy support before publishing or managing listings.'});
+    const data=JSON.parse(event.body||'{}');
+    if (data.action === 'publish_product') {
+      const p = data.product || {};
+      const name = text(p.name, 120);
+      const category = text(p.category, 80);
+      const description = text(p.description, 1500);
+      const price = number(p.price, 'product price');
+      const imageUrl = text(p.imageUrl, 1200);
+      if (!name || !category || !description) return reply(400, { error: 'Complete the product name, category and description.' });
+      if (imageUrl && !imageUrl.startsWith('https://res.cloudinary.com/brxkxr4g/image/upload/')) return reply(400, { error: 'Product photos must use KopeBuy’s Cloudinary image upload.' });
+      const ref = db.collection('products').doc();
+      await ref.set({
+        id: ref.id, sellerUid: decoded.uid, name, price, category, description, imageUrl,
+        sellerName: text(profileSnap.data().name || decoded.name || 'KopeBuy seller', 120),
+        sellerPhone: text(profileSnap.data().phone, 40),
+        district: text(profileSnap.data().district, 80),
+        region: text(profileSnap.data().region, 40),
+        status: 'published',
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return reply(200, { success: true, productId: ref.id });
+    }
+
+    if (['edit_product','set_product_status','delete_product'].includes(data.action)) {
+      const productId = text(data.productId, 150);
+      if (!/^[A-Za-z0-9_-]{1,150}$/.test(productId)) return reply(400, { error: 'Invalid product listing.' });
+      const ref = db.collection('products').doc(productId);
+      const snap = await ref.get();
+      if (!snap.exists || snap.data().sellerUid !== decoded.uid) return reply(404, { error: 'This product does not belong to your seller account.' });
+      if (data.action === 'delete_product') {
+        await ref.delete();
+        return reply(200, { success: true });
+      }
+      const changes = {};
+      if (data.action === 'set_product_status') {
+        if (!['published','hidden'].includes(data.status)) return reply(400, { error: 'Invalid listing status.' });
+        changes.status = data.status;
+      } else {
+        const p = data.fields || {};
+        if (Object.prototype.hasOwnProperty.call(p, 'name')) changes.name = text(p.name, 120);
+        if (Object.prototype.hasOwnProperty.call(p, 'category')) changes.category = text(p.category, 80);
+        if (Object.prototype.hasOwnProperty.call(p, 'description')) changes.description = text(p.description, 1500);
+        if (Object.prototype.hasOwnProperty.call(p, 'price')) changes.price = number(p.price, 'product price');
+        if (!Object.keys(changes).length) return reply(400, { error: 'No product changes supplied.' });
+        if (changes.name === '' || changes.category === '' || changes.description === '') return reply(400, { error: 'Product name, category and description cannot be empty.' });
+      }
+      changes.updatedAt = admin.firestore.FieldValue.serverTimestamp();
+      await ref.update(changes);
+      return reply(200, { success: true });
+    }
+
+    const type=String(data.type||'');
+    if (!allowed.has(type)) return reply(400,{error:'Choose a valid Business Desk section.'});
+    const base=db.collection('businessDesk').doc(decoded.uid).collection(type);
+
+    if (data.action==='list') {
+      const snap=await base.limit(300).get();
+      const records=snap.docs.map(mapDoc).sort((a,b)=>String(b.date||b.createdAt||'').localeCompare(String(a.date||a.createdAt||'')));
+      return reply(200,{records});
+    }
+    if (data.action==='create') {
+      const record=clean(type,data.record);
+      if (type==='sales' && (!record.item || record.quantity<=0)) return reply(400,{error:'Enter an item and a quantity greater than zero.'});
+      if (type==='expenses' && !record.description) return reply(400,{error:'Enter an expense description.'});
+      if (type==='stock' && (!record.item || record.quantity<0)) return reply(400,{error:'Enter a stock item.'});
+      if (type==='notes' && !record.title) return reply(400,{error:'Enter a note title.'});
+      if (type==='customers' && !record.name) return reply(400,{error:'Enter the customer name.'});
+      if (type==='calculations' && record.operator==='/' && record.second===0) return reply(400,{error:'Cannot divide by zero.'});
+      const ref=base.doc();
+      await ref.set({...record,createdAt:admin.firestore.FieldValue.serverTimestamp(),updatedAt:admin.firestore.FieldValue.serverTimestamp()});
+      return reply(200,{success:true,id:ref.id});
+    }
+    if (data.action==='update') {
+      const id=text(data.id,150);
+      if (!/^[A-Za-z0-9_-]{1,150}$/.test(id)) return reply(400,{error:'Invalid record.'});
+      const record=clean(type,data.record);
+      const ref=base.doc(id);
+      if (!(await ref.get()).exists) return reply(404,{error:'Record not found.'});
+      await ref.update({...record,updatedAt:admin.firestore.FieldValue.serverTimestamp()});
+      return reply(200,{success:true});
+    }
+    if (data.action==='delete') {
+      const id=text(data.id,150);
+      if (!/^[A-Za-z0-9_-]{1,150}$/.test(id)) return reply(400,{error:'Invalid record.'});
+      await base.doc(id).delete();
+      return reply(200,{success:true});
+    }
+    return reply(400,{error:'Unknown Business Desk action.'});
+  } catch (error) {
+    if (/valid (quantity|unit price|amount|unit cost|selling price|first number|second number|calculation result)/i.test(error.message||'')) return reply(400,{error:error.message});
+    console.error('KopeBuy Business Desk error:',error);
+    return reply(500,{error:error.message||'Business Desk request failed.'});
+  }
+};

@@ -4,6 +4,10 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function owner() { return signedIn() && request.auth.token.email == 'SET_OWNER_EMAIL_IN_RULES'; }
     function own(uid) { return signedIn() && request.auth.uid == uid; }
+    function sellerNotSuspended() {
+      return !('accountStatus' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus != 'suspended';
+    }
 
     match /users/{uid} {
       allow read: if own(uid) || owner();
@@ -11,8 +15,24 @@ service cloud.firestore {
         && request.resource.data.role in ['buyer','seller'];
       allow update: if own(uid)
         && request.resource.data.uid == resource.data.uid
-        && (request.resource.data.role == resource.data.role
-          || (resource.data.role == 'buyer' && request.resource.data.role == 'seller'));
+        && (
+          request.resource.data.role == resource.data.role
+          || (resource.data.role == 'buyer'
+            && request.resource.data.role == 'seller'
+            && request.resource.data.sellerStatus == 'pending_payment'
+            && request.resource.data.status == 'active')
+        )
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name','email','phone','role','sellerApplicationId','sellerType','category',
+          'region','district','town','description','updatedAt','status','sellerStatus'
+        ])
+        && (
+          request.resource.data.role != resource.data.role
+          || (
+            request.resource.data.status == resource.data.status
+            && request.resource.data.sellerStatus == resource.data.sellerStatus
+          )
+        );
       allow delete: if owner();
     }
 
@@ -30,13 +50,15 @@ service cloud.firestore {
     match /products/{productId} {
       allow read: if resource.data.status == 'published'
         || (signedIn() && resource.data.sellerUid == request.auth.uid) || owner();
-      allow create: if signedIn()
+      allow create: if signedIn() && sellerNotSuspended()
         && request.resource.data.sellerUid == request.auth.uid
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'seller'
         && request.resource.data.status == 'published';
-      allow update, delete: if signedIn()
+      allow update: if signedIn() && sellerNotSuspended()
         && resource.data.sellerUid == request.auth.uid
         && request.resource.data.sellerUid == resource.data.sellerUid;
+      allow delete: if signedIn() && sellerNotSuspended()
+        && resource.data.sellerUid == request.auth.uid;
     }
 
     match /sellerIds/{id} { allow read, write: if false; }
