@@ -1,47 +1,9 @@
-const admin = require('firebase-admin');
-if (!admin.apps.length) {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (!raw) throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is missing');
-  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
-}
-const db = admin.firestore();
-const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Content-Type': 'application/json' };
-const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(body) });
-exports.handler = async (event) => {
-  if (event.httpMethod === 'OPTIONS') return reply(200, {});
-  if (event.httpMethod !== 'POST') return reply(405, { error: 'POST required' });
-  try {
-    const token = (event.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    if (!token) return reply(401, { error: 'Sign in first.' });
-    const decoded = await admin.auth().verifyIdToken(token);
-    const ownerEmail = (process.env.OWNER_EMAIL || '').toLowerCase();
-    if (!ownerEmail || (decoded.email || '').toLowerCase() !== ownerEmail) return reply(403, { error: 'Owner access only.' });
-    const data = JSON.parse(event.body || '{}');
-    if (data.action === 'list') {
-      const snap = await db.collection('sellerApplications').orderBy('createdAt', 'desc').limit(100).get();
-      return reply(200, { applications: snap.docs.map(d => ({ id: d.id, ...d.data(), createdAt: d.data().createdAt?.toDate?.().toISOString() || null })) });
-    }
-    if (data.action === 'approve') {
-      const ref = db.collection('sellerApplications').doc(String(data.applicationId || ''));
-      const appSnap = await ref.get();
-      if (!appSnap.exists) return reply(404, { error: 'Application not found.' });
-      const a = appSnap.data();
-      if (!a.transactionId || a.status !== 'payment_submitted') return reply(400, { error: 'A submitted payment reference is required before approval.' });
-      const prefix = a.region === 'Western' ? 'Kope-Rwa' : 'Kope-Kya';
-      const suffix = Math.random().toString(36).slice(2, 7).toUpperCase();
-      const sellerId = `${prefix}-${suffix}`;
-      await db.runTransaction(async tx => {
-        tx.set(db.collection('sellerIds').doc(sellerId.toLowerCase()), { email: a.email, uid: a.uid, sellerId });
-        tx.set(db.collection('users').doc(a.uid), { uid: a.uid, name: a.name, email: a.email, role: 'seller', status: 'approved', sellerId, membershipStatus: 'active', membershipMonths: 6, membershipFee: 54000, approvedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
-        tx.update(ref, { status: 'approved', sellerId, approvedAt: admin.firestore.FieldValue.serverTimestamp(), approvedBy: decoded.email });
-      });
-      return reply(200, { success: true, sellerId });
-    }
-    if (data.action === 'reject') {
-      const ref = db.collection('sellerApplications').doc(String(data.applicationId || ''));
-      await ref.update({ status: 'rejected', rejectedAt: admin.firestore.FieldValue.serverTimestamp(), rejectedBy: decoded.email });
-      return reply(200, { success: true });
-    }
-    return reply(400, { error: 'Unknown action.' });
-  } catch (e) { console.error(e); return reply(500, { error: 'Server error. Check Netlify function logs.' }); }
-};
+
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {firebaseConfig} from './firebase-config.js';
+const app=initializeApp(firebaseConfig),auth=getAuth(app),$=s=>document.querySelector(s);let current=null;
+async function call(payload){const token=await current.getIdToken();const r=await fetch('/.netlify/functions/admin',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw new Error(d.error||'Request failed');return d}
+function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function load(){ $('#applications').textContent='Loading…';try{const d=await call({action:'list'});if(!d.applications.length){$('#applications').innerHTML='<p class="admin-note">No seller applications yet.</p>';return}$('#applications').innerHTML=d.applications.map(a=>`<div class="admin-row"><div><b>${esc(a.name)}</b><small>${esc(a.email)}</small></div><div>${esc(a.phone||'')}<small>${esc(a.sellerType||'')}</small></div><div>${esc(a.district||'')}, ${esc(a.region||'')}<small>${esc(a.category||'')}</small></div><div><b>${esc(a.status||'')}</b><small>MoMo ID: ${esc(a.transactionId||'Not submitted')}</small></div><div class="admin-actions">${a.status==='payment_submitted'?`<button class="btn btn-primary" data-approve="${esc(a.id)}">Approve</button><button class="btn btn-light" data-reject="${esc(a.id)}">Reject</button>`:'—'}</div></div>`).join('');document.querySelectorAll('[data-approve]').forEach(b=>b.onclick=async()=>{if(!confirm('Confirm you independently verified this MTN payment?'))return;try{const x=await call({action:'approve',applicationId:b.dataset.approve});alert('Approved. Seller Login ID: '+x.sellerId);load()}catch(e){alert(e.message)}});document.querySelectorAll('[data-reject]').forEach(b=>b.onclick=async()=>{if(!confirm('Reject this application?'))return;try{await call({action:'reject',applicationId:b.dataset.reject});load()}catch(e){alert(e.message)}})}catch(e){$('#applications').textContent=e.message}}
+$('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await signInWithEmailAndPassword(auth,f.get('email'),f.get('password'))}catch(err){$('#message').textContent=err.message}};$('#refresh').onclick=load;$('#logout').onclick=()=>signOut(auth);onAuthStateChanged(auth,user=>{current=user;$('#loginPanel').hidden=!!user;$('#dashboard').hidden=!user;$('#logout').hidden=!user;if(user)load()});
