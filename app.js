@@ -278,7 +278,7 @@ async function updateAuthUI(user){
  const suspended=seller&&profile.accountStatus==='suspended';
  const sellerAction=()=>openSellerDashboard(profile);
  const ownerAction=()=>location.href='admin.html';
- const hero=$('#heroSellerBtn'),banner=$('#sellerApplyBtn'),nav=$('#sellerNavLink');document.body.classList.toggle('user-signed-in',!!user);document.querySelector('.hero-actions')?.classList.toggle('hidden',!!user);banner?.classList.toggle('hidden',!!user&&!seller&&!owner);nav?.classList.toggle('hidden',!!user&&!seller&&!owner);
+ const hero=$('#heroSellerBtn'),banner=$('#sellerApplyBtn'),nav=$('#sellerNavLink');document.body.classList.toggle('user-signed-in',!!user);document.querySelector('.hero-actions')?.classList.toggle('hidden',!!user);banner?.classList.toggle('hidden',!!user&&!seller&&!owner);nav?.classList.toggle('hidden',!!user&&!seller&&!owner);$('#sellerPromoActions')?.classList.toggle('hidden',!seller||owner||suspended);
  const label=owner?'Open Owner Console →':seller?'Open Seller Studio →':'Start selling';
  const action=owner?ownerAction:seller?sellerAction:()=>{openModal(sellerForm());$('#sellerForm').addEventListener('submit',applySeller)};
  [hero,banner].filter(Boolean).forEach(el=>{el.textContent=owner?'Owner Console →':seller?'Open Seller Studio →':'Become a seller →';el.href=owner?'admin.html':seller?'#':(el===hero?'#sell':'#');el.onclick=e=>{if(owner||seller){e.preventDefault();(owner?ownerAction:sellerAction)() }else if(el===banner){e.preventDefault();action()}}});
@@ -295,6 +295,8 @@ $('#menuLogout').onclick=async()=>{await signOut(auth);$('#accountMenu').classLi
 $('#accountMenu').querySelector('[data-view="dashboard"]').onclick=openAccount;
 $('#menuSellerLink').onclick=async()=>{if(!auth.currentUser)return openLogin();const p=await getDoc(doc(db,'users',auth.currentUser.uid));if(p.exists())openSellerDashboard(p.data())};
 $('#menuOwnerLink').onclick=()=>{location.href='admin.html'};
+$('#homeBoostBtn')?.addEventListener('click',()=>openPromotionPayment('boost'));
+$('#homeAdvertBtn')?.addEventListener('click',()=>openPromotionPayment('advertisement'));
 $('#sellerApplyBtn').onclick=e=>{if(!auth.currentUser||!$('#sellerApplyBtn').textContent.includes('Seller Studio')){e.preventDefault();openModal(sellerForm());$('#sellerForm').addEventListener('submit',applySeller)}};
 $('#modalClose').onclick=closeModal;
 $('#modalBackdrop').onclick=e=>{if(e.target.id==='modalBackdrop')closeModal()};
