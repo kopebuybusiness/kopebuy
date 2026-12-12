@@ -70,7 +70,10 @@ async function openSellerDashboard(profile){
  $('#logoutBtn').onclick=async()=>{await signOut(auth);closeModal();showToast('You have logged out.')};
  $('#addProductBtn').onclick=()=>openProductForm();
  $('#businessDeskBtn').onclick=()=>openBusinessDesk();
- $('#boostPaymentBtn').onclick=()=>openPromotionPayment('boost');\n $('#advertPaymentBtn').onclick=()=>openPromotionPayment('advertisement');\n loadSellerPromotionRequests();\n $('#membershipBtn').onclick=()=>{
+ $('#boostPaymentBtn').onclick=()=>openPromotionPayment('boost');
+ $('#advertPaymentBtn').onclick=()=>openPromotionPayment('advertisement');
+ loadSellerPromotionRequests();
+ $('#membershipBtn').onclick=()=>{
   openModal(paymentForm('app_'+auth.currentUser.uid));
   const form=$('#paymentForm');
   form.onsubmit=async ev=>{ev.preventDefault();const tx=new FormData(form).get('transactionId').trim();try{await setDoc(doc(db,'sellerApplications','app_'+auth.currentUser.uid),{transactionId:tx,status:'payment_submitted',paymentSubmittedAt:serverTimestamp()},{merge:true});openModal('<h2>Payment reference submitted</h2><p class="modal-sub">Your reference is saved for admin review. It is not automatically verified.</p><button class="btn btn-primary full" id="statusDone">Done</button>');$('#statusDone').onclick=closeModal}catch(err){showToast(friendlyError(err))}};
