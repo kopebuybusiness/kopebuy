@@ -117,7 +117,7 @@ exports.handler = async event => {
         const adRef=db.collection('advertisements').doc(id);
         await adRef.set({
           uid:payment.uid,sellerName:payment.sellerName,headline:payment.headline,description:payment.description,
-          link:payment.link||'',whatsapp:payment.whatsapp||'',district:payment.district||'',region:payment.region||'',
+          link:payment.link||'',whatsapp:payment.whatsapp||'',district:payment.district||'',region:payment.region||'',subCounty:payment.subCounty||'',settlement:payment.settlement||'',localAreaName:payment.localAreaName||'',
           status:'approved',createdAt:admin.firestore.FieldValue.serverTimestamp(),expiresAt
         });
         await db.collection('users').doc(payment.uid).set({advertisingStatus:'active',advertisingUntil:expiresAt},{merge:true});
@@ -144,7 +144,7 @@ exports.handler = async event => {
     if (data.action === 'update_product') {
       const id = text(data.productId, 150);
       if (!validId(id)) return reply(400, { error: 'Invalid product.' });
-      const allowed = ['name','price','category','description','sellerName','sellerPhone','sellerWhatsapp','district','region','imageUrl','status'];
+      const allowed = ['name','price','category','description','sellerName','sellerPhone','sellerWhatsapp','district','region','subCounty','settlement','localAreaName','areaType','village','imageUrl','status'];
       const changes = {};
       for (const key of allowed) if (Object.prototype.hasOwnProperty.call(data.fields || {}, key)) changes[key] = data.fields[key];
       if (Object.prototype.hasOwnProperty.call(changes, 'name')) changes.name = text(changes.name, 120);
@@ -155,6 +155,11 @@ exports.handler = async event => {
       if (Object.prototype.hasOwnProperty.call(changes, 'sellerWhatsapp')) changes.sellerWhatsapp = text(changes.sellerWhatsapp, 40);
       if (Object.prototype.hasOwnProperty.call(changes, 'district')) changes.district = text(changes.district, 80);
       if (Object.prototype.hasOwnProperty.call(changes, 'region')) changes.region = text(changes.region, 40);
+      if (Object.prototype.hasOwnProperty.call(changes, 'subCounty')) changes.subCounty = text(changes.subCounty, 100);
+      if (Object.prototype.hasOwnProperty.call(changes, 'settlement')) changes.settlement = text(changes.settlement, 100);
+      if (Object.prototype.hasOwnProperty.call(changes, 'localAreaName')) changes.localAreaName = text(changes.localAreaName, 120);
+      if (Object.prototype.hasOwnProperty.call(changes, 'areaType')) changes.areaType = text(changes.areaType, 30);
+      if (Object.prototype.hasOwnProperty.call(changes, 'village')) changes.village = text(changes.village, 100);
       if (Object.prototype.hasOwnProperty.call(changes, 'imageUrl')) changes.imageUrl = text(changes.imageUrl, 1200);
       if (Object.prototype.hasOwnProperty.call(changes, 'price')) {
         changes.price = Number(changes.price);
@@ -195,10 +200,10 @@ exports.handler = async event => {
       const ref = db.collection('users').doc(uid);
       const snap = await ref.get();
       if (!snap.exists || snap.data().role !== 'seller') return reply(404, { error: 'Seller account not found.' });
-      const allowed = ['name','businessName','phone','whatsappNumber','sellerType','category','region','district','town','description'];
+      const allowed = ['name','businessName','phone','whatsappNumber','sellerType','category','region','district','subCounty','settlement','areaType','localAreaName','town','village','description'];
       const fields = {};
       for (const key of allowed) if (Object.prototype.hasOwnProperty.call(data.fields || {}, key)) {
-        const limits = { name:120, businessName:120, phone:40, whatsappNumber:40, sellerType:60, category:80, region:40, district:80, town:100, description:1200 };
+        const limits = { name:120, businessName:120, phone:40, whatsappNumber:40, sellerType:60, category:80, region:40, district:80, subCounty:100, settlement:100, areaType:30, localAreaName:120, town:100, village:100, description:1200 };
         fields[key] = text(data.fields[key], limits[key]);
       }
       if (!Object.keys(fields).length) return reply(400, { error: 'No seller details were supplied.' });
