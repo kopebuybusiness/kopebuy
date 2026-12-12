@@ -3,7 +3,7 @@ import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWith
 import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
-const $=s=>document.querySelector(s); let marketplaceProducts=[]; let activeDeskSection='sales'; const categories=['Electronics & Phones','Fashion & Clothing','Food & Groceries','Furniture & Home','Beauty & Cosmetics','Agriculture & Farm Products','Vehicles & Spare Parts','Building Materials','Property & Rentals','Restaurants & Food Services','Education & Services','Jobs & Opportunities','Other'];
+const $=s=>document.querySelector(s); let marketplaceProducts=[]; let activeDeskSection='sales'; let deskRecords=[]; const categories=['Electronics & Phones','Fashion & Clothing','Food & Groceries','Furniture & Home','Beauty & Cosmetics','Agriculture & Farm Products','Vehicles & Spare Parts','Building Materials','Property & Rentals','Restaurants & Food Services','Education & Services','Jobs & Opportunities','Other'];
 const icons=['▣','✦','◉','⌂','✿','♧','⌁','▤','⌂','♨','▧','↗','＋'];
 const districts=['Abim','Adjumani','Agago','Alebtong','Amolatar','Amudat','Amuria','Amuru','Apac','Arua','Budaka','Bududa','Bugiri','Buhweju','Buikwe','Bukedea','Bukomansimbi','Bukwo','Bulambuli','Buliisa','Bundibugyo','Bunyangabu','Bushenyi','Busia','Butaleja','Butambala','Butebo','Buvuma','Buyende','Dokolo','Fort Portal City','Gomba','Gulu','Hoima','Ibanda','Iganga','Isingiro','Jinja','Kaabong','Kabale','Kabarole','Kaberamaido','Kagadi','Kakumiro','Kalaki','Kalangala','Kaliro','Kalungu','Kampala','Kamuli','Kamwenge','Kanungu','Kapchorwa','Kapelebyong','Kasanda','Kasese','Katakwi','Kayunga','Kazo','Kibaale','Kiboga','Kikuube','Kiruhura','Kiryandongo','Kisoro','Kitagwenda','Kitgum','Koboko','Kole',' Kotido','Kumi','Kwania','Kween','Kyankwanzi','Kyegegwa','Kyenjojo','Kyotera','Lamwo','Lira','Luuka','Luwero','Lwengo','Lyantonde','Madi-Okollo','Manafwa','Maracha','Masaka','Masindi','Mayuge','Mbale','Mbarara','Mitooma','Mityana','Moroto','Moyo','Mpigi','Mubende','Mukono','Nabilatuk','Nakapiripirit','Nakaseke','Nakasongola','Namayingo','Namisindwa','Namutumba','Napak','Nebbi','Ngora','Ntoroko','Ntungamo','Nwoya','Obongi','Omoro','Otuke','Oyam','Pakwach','Pallisa','Rakai','Rubanda','Rubirizi','Rukiga','Rukungiri','Rwampara','Sembabule','Serere','Sheema','Sironko','Soroti','Terego','Tororo','Wakiso','Yumbe','Zombo'];
 function showToast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3600)}
@@ -78,17 +78,17 @@ async function businessRequest(payload){
  return body;
 }
 const deskNames={sales:'Sales records',expenses:'Expenses',stock:'Stock management',notes:'Business notes',customers:'Customer records',calculations:'Saved calculations',reports:'Profit & loss'};
-function deskForm(type){
- const date=new Date().toISOString().slice(0,10);
+function deskForm(type,record={}){
+ const date=record.date||new Date().toISOString().slice(0,10),v=k=>esc(record[k]??'');
  const fields={
- sales:`<label>Product / service<input name="item" required maxlength="120"></label><label>Quantity<input name="quantity" type="number" min="0.01" step="any" required></label><label>Unit price (UGX)<input name="unitPrice" type="number" min="0" step="any" required></label><label>Customer name<input name="customer" maxlength="120"></label><label class="wide">Date<input name="date" type="date" value="${date}"></label><label class="wide">Notes<textarea name="notes" maxlength="500"></textarea></label>`,
- expenses:`<label>Expense category<input name="category" required placeholder="Transport, rent, supplies…"></label><label>Amount (UGX)<input name="amount" type="number" min="0" step="any" required></label><label class="wide">Description<input name="description" required maxlength="240"></label><label class="wide">Date<input name="date" type="date" value="${date}"></label>`,
- stock:`<label>Item name<input name="item" required maxlength="120"></label><label>SKU / reference<input name="sku" maxlength="60"></label><label>Quantity in stock<input name="quantity" type="number" min="0" step="any" required></label><label>Unit cost (UGX)<input name="unitCost" type="number" min="0" step="any" required></label><label class="wide">Selling price (UGX)<input name="sellingPrice" type="number" min="0" step="any" required></label>`,
- notes:`<label class="wide">Note title<input name="title" required maxlength="120"></label><label class="wide">Note<textarea name="body" rows="4" maxlength="3000"></textarea></label>`,
- customers:`<label>Customer name<input name="name" required maxlength="120"></label><label>Phone number<input name="phone" maxlength="40"></label><label>Email<input name="email" type="email" maxlength="160"></label><label>Location<input name="location" maxlength="140"></label><label class="wide">Customer notes<textarea name="notes" maxlength="500"></textarea></label>`,
- calculations:`<label>Calculation name<input name="label" maxlength="120" placeholder="e.g. Wholesale total"></label><label>First number<input name="first" type="number" step="any" required></label><label>Operation<select name="operator"><option value="+">Add (+)</option><option value="-">Subtract (−)</option><option value="*">Multiply (×)</option><option value="/">Divide (÷)</option></select></label><label>Second number<input name="second" type="number" step="any" required></label>`
+ sales:`<label>Product / service<input name="item" required maxlength="120" value="${v('item')}"></label><label>Quantity<input name="quantity" type="number" min="0.01" step="any" required value="${v('quantity')}"></label><label>Unit price (UGX)<input name="unitPrice" type="number" min="0" step="any" required value="${v('unitPrice')}"></label><label>Customer name<input name="customer" maxlength="120" value="${v('customer')}"></label><label class="wide">Date<input name="date" type="date" value="${esc(date)}"></label><label class="wide">Notes<textarea name="notes" maxlength="500">${v('notes')}</textarea></label>`,
+ expenses:`<label>Expense category<input name="category" required placeholder="Transport, rent, supplies…" value="${v('category')}"></label><label>Amount (UGX)<input name="amount" type="number" min="0" step="any" required value="${v('amount')}"></label><label class="wide">Description<input name="description" required maxlength="240" value="${v('description')}"></label><label class="wide">Date<input name="date" type="date" value="${esc(date)}"></label>`,
+ stock:`<label>Item name<input name="item" required maxlength="120" value="${v('item')}"></label><label>SKU / reference<input name="sku" maxlength="60" value="${v('sku')}"></label><label>Quantity in stock<input name="quantity" type="number" min="0" step="any" required value="${v('quantity')}"></label><label>Unit cost (UGX)<input name="unitCost" type="number" min="0" step="any" required value="${v('unitCost')}"></label><label class="wide">Selling price (UGX)<input name="sellingPrice" type="number" min="0" step="any" required value="${v('sellingPrice')}"></label>`,
+ notes:`<label class="wide">Note title<input name="title" required maxlength="120" value="${v('title')}"></label><label class="wide">Note<textarea name="body" rows="4" maxlength="3000">${v('body')}</textarea></label>`,
+ customers:`<label>Customer name<input name="name" required maxlength="120" value="${v('name')}"></label><label>Phone number<input name="phone" maxlength="40" value="${v('phone')}"></label><label>Email<input name="email" type="email" maxlength="160" value="${v('email')}"></label><label>Location<input name="location" maxlength="140" value="${v('location')}"></label><label class="wide">Customer notes<textarea name="notes" maxlength="500">${v('notes')}</textarea></label>`,
+ calculations:`<label>Calculation name<input name="label" maxlength="120" value="${v('label')}" placeholder="e.g. Wholesale total"></label><label>First number<input name="first" type="number" step="any" required value="${v('first')}"></label><label>Operation<select name="operator"><option value="+" ${record.operator==='+'||!record.operator?'selected':''}>Add (+)</option><option value="-" ${record.operator==='-'?'selected':''}>Subtract (−)</option><option value="*" ${record.operator==='*'?'selected':''}>Multiply (×)</option><option value="/" ${record.operator==='/'?'selected':''}>Divide (÷)</option></select></label><label>Second number<input name="second" type="number" step="any" required value="${v('second')}"></label>`
  };
- return '<form id="deskRecordForm" class="desk-form">'+fields[type]+'<button class="btn btn-primary full wide" type="submit">Save '+(type==='notes'?'note':type==='calculations'?'calculation':'record')+'</button></form>';
+ return '<form id="deskRecordForm" class="desk-form">'+fields[type]+'<button class="btn btn-primary full wide" type="submit">Save changes</button></form>';
 }
 function deskRecordCard(type,r){
  let title='',meta='',amount='';
@@ -98,7 +98,7 @@ function deskRecordCard(type,r){
  if(type==='notes'){title=r.title;meta=(r.body||'').slice(0,190)}
  if(type==='customers'){title=r.name;meta=[r.phone,r.email,r.location].filter(Boolean).join(' · ')}
  if(type==='calculations'){title=r.label||'Saved calculation';meta=r.first+' '+r.operator+' '+r.second;amount='= '+Number(r.result||0).toLocaleString()}
- return `<div class="desk-record"><div><b>${esc(title||'Record')}</b><small>${esc(meta)}</small></div><div class="desk-record-end">${amount?'<strong>'+esc(amount)+'</strong>':''}<button data-desk-delete="${esc(r.id)}" data-desk-type="${type}">Delete</button></div></div>`;
+ return `<div class="desk-record"><div><b>${esc(title||'Record')}</b><small>${esc(meta)}</small></div><div class="desk-record-end">${amount?'<strong>'+esc(amount)+'</strong>':''}<button data-desk-edit="${esc(r.id)}" data-desk-type="${type}">Edit</button><button data-desk-delete="${esc(r.id)}" data-desk-type="${type}">Delete</button></div></div>`;
 }
 async function showDeskSection(type){
  activeDeskSection=type;
@@ -112,7 +112,7 @@ async function showDeskSection(type){
    panel.innerHTML='<div class="desk-summary"><div><small>TOTAL SALES</small><b>UGX '+revenue.toLocaleString()+'</b></div><div><small>TOTAL EXPENSES</small><b>UGX '+costs.toLocaleString()+'</b></div><div><small>NET RESULT</small><b>UGX '+(revenue-costs).toLocaleString()+'</b></div></div><p class="admin-note">This report uses the sales and expense records saved in your Business Desk. It is a simple record-based result, not a bank balance.</p><div class="desk-record"><div><b>Sales records</b><small>'+sales.records.length+' saved record(s)</small></div><strong>UGX '+revenue.toLocaleString()+'</strong></div><div class="desk-record"><div><b>Expense records</b><small>'+expenses.records.length+' saved record(s)</small></div><strong>UGX '+costs.toLocaleString()+'</strong></div>';
    return;
   }
-  const d=await businessRequest({action:'list',type}),records=d.records||[];
+  const d=await businessRequest({action:'list',type}),records=d.records||[];deskRecords=records;
   let summary='';
   if(type==='sales'){const total=records.reduce((n,r)=>n+Number(r.total||0),0);summary='<div class="desk-summary"><div><small>RECORDS</small><b>'+records.length+'</b></div><div><small>SALES VALUE</small><b>UGX '+total.toLocaleString()+'</b></div></div>'}
   if(type==='expenses'){const total=records.reduce((n,r)=>n+Number(r.amount||0),0);summary='<div class="desk-summary"><div><small>RECORDS</small><b>'+records.length+'</b></div><div><small>EXPENSE TOTAL</small><b>UGX '+total.toLocaleString()+'</b></div></div>'}
@@ -129,8 +129,20 @@ async function showDeskSection(type){
     }
     try{await businessRequest({action:'create',type,record});showToast('Record saved.');await showDeskSection(type)}catch(err){showToast(err.message||'Could not save record.')}
   };
-  panel.querySelectorAll('[data-desk-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this saved record?'))return;try{await businessRequest({action:'delete',type:b.dataset.deskType,id:b.dataset.deskDelete});await showDeskSection(type)}catch(err){showToast(err.message)}});
+  panel.querySelectorAll('[data-desk-edit]').forEach(b=>b.onclick=()=>editDeskRecord(b.dataset.deskType,b.dataset.deskEdit));\n  panel.querySelectorAll('[data-desk-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this saved record?'))return;try{await businessRequest({action:'delete',type:b.dataset.deskType,id:b.dataset.deskDelete});await showDeskSection(type)}catch(err){showToast(err.message)}});
  }catch(err){panel.innerHTML='<div class="admin-empty">'+esc(err.message||'Could not load records.')+'</div>'}
+}
+async function editDeskRecord(type,id){
+ const record=deskRecords.find(r=>r.id===id);if(!record)return showToast('Record not found.');
+ const panel=$('#deskPanel');
+ panel.innerHTML='<button class="btn btn-light" id="cancelDeskEdit">← Back to '+esc(deskNames[type])+'</button><h3 class="desk-section-title">Edit saved record</h3>'+deskForm(type,record);
+ $('#cancelDeskEdit').onclick=()=>showDeskSection(type);
+ $('#deskRecordForm').onsubmit=async e=>{
+  e.preventDefault();const f=new FormData(e.target),recordData=Object.fromEntries(f.entries());
+  for(const key of ['quantity','unitPrice','amount','unitCost','sellingPrice','first','second'])if(recordData[key]!==undefined)recordData[key]=Number(recordData[key]);
+  if(type==='calculations'){const a=recordData.first,b=recordData.second;if(recordData.operator==='/'&&b===0)return showToast('Cannot divide by zero.');recordData.result=recordData.operator==='+'?a+b:recordData.operator==='-'?a-b:recordData.operator==='*'?a*b:a/b}
+  try{await businessRequest({action:'update',type,id,record:recordData});showToast('Record updated.');await showDeskSection(type)}catch(err){showToast(err.message||'Could not update record.')}
+ };
 }
 function openBusinessDesk(){
  openModal('<div class="modal-kicker">SELLER BUSINESS TOOLS</div><h2>Business Desk</h2><p class="modal-sub">Keep your sales, expenses, stock, customers and business notes organised.</p><div class="desk-tabs">'+['sales','expenses','stock','notes','customers','calculations','reports'].map(t=>'<button data-desk-section="'+t+'">'+deskNames[t]+'</button>').join('')+'</div><div id="deskPanel" class="desk-panel"></div>');
