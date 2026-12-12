@@ -195,6 +195,8 @@ exports.handler = async event => {
         const limits = { name:120, phone:40, sellerType:60, category:80, region:40, district:80, town:100, description:1200 };
         fields[key] = text(data.fields[key], limits[key]);
       }
+      if (Object.prototype.hasOwnProperty.call(fields, 'name')) fields.businessName = fields.name;
+      if (Object.prototype.hasOwnProperty.call(fields, 'phone')) fields.whatsappNumber = fields.phone;
       if (!Object.keys(fields).length) return reply(400, { error: 'No seller details were supplied.' });
       fields.profileUpdatedAt = admin.firestore.FieldValue.serverTimestamp();
       fields.profileUpdatedBy = decoded.email;
