@@ -18,7 +18,7 @@ const reply = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify
 const stamp = value => value && typeof value.toDate === 'function' ? value.toDate().toISOString() : value || null;
 const cleanDoc = doc => {
   const data = doc.data() || {};
-  return { id: doc.id, ...data, createdAt: stamp(data.createdAt), updatedAt: stamp(data.updatedAt), approvedAt: stamp(data.approvedAt) };
+  return { id: doc.id, ...data, createdAt: stamp(data.createdAt), updatedAt: stamp(data.updatedAt), submittedAt: stamp(data.submittedAt), reviewedAt: stamp(data.reviewedAt), approvedAt: stamp(data.approvedAt) };
 };
 const text = (value, max=180) => String(value ?? '').trim().slice(0, max);
 const validId = value => /^[A-Za-z0-9_-]{1,140}$/.test(String(value || ''));
@@ -128,6 +128,43 @@ exports.handler = async event => {
       const id = text(data.productId, 150);
       if (!validId(id)) return reply(400, { error: 'Invalid product.' });
       await db.collection('products').doc(id).delete();
+      return reply(200, { success: true });
+    }
+
+    if (data.action === 'list_promotion_payments') {
+      const snap = await db.collection('sellerPayments').orderBy('submittedAt', 'desc').limit(250).get();
+      return reply(200, { payments: snap.docs.map(cleanDoc) });
+    }
+
+    if (data.action === 'approve_promotion_payment' || data.action === 'reject_promotion_payment') {
+      const paymentId = text(data.paymentId, 150);
+      if (!validId(paymentId)) return reply(400, { error: 'Invalid promotion payment.' });
+      const paymentRef = db.collection('sellerPayments').doc(paymentId);
+      const paymentSnap = await paymentRef.get();
+      if (!paymentSnap.exists) return reply(404, { error: 'Promotion payment not found.' });
+      const payment = paymentSnap.data();
+      if (payment.status !== 'payment_submitted') return reply(409, { error: 'This payment has already been reviewed.' });
+      if (data.action === 'reject_promotion_payment') {
+        await paymentRef.update({ status: 'rejected', reviewedAt: admin.firestore.FieldValue.serverTimestamp(), reviewedBy: decoded.email });
+        return reply(200, { success: true });
+      }
+      const productRef = db.collection('products').doc(String(payment.productId || ''));
+      const productSnap = await productRef.get();
+      if (!productSnap.exists || productSnap.data().sellerUid !== payment.sellerUid) {
+        return reply(409, { error: 'The associated product is no longer available for this seller.' });
+      }
+      const durationMs = 30 * 24 * 60 * 60 * 1000;
+      const until = admin.firestore.Timestamp.fromDate(new Date(Date.now() + durationMs));
+      const type = payment.promotionType;
+      const expectedAmount = type === 'boost' ? 20000 : type === 'advert' ? 5000 : 0;
+      if (!expectedAmount || Number(payment.amount) !== expectedAmount) return reply(400, { error: 'Invalid promotion amount.' });
+      const productChanges = type === 'boost'
+        ? { boostedUntil: until, boostActive: true }
+        : { advertisedUntil: until, advertisementActive: true };
+      await db.runTransaction(async tx => {
+        tx.update(productRef, productChanges);
+        tx.update(paymentRef, { status: 'approved', approvedAt: admin.firestore.FieldValue.serverTimestamp(), approvedBy: decoded.email });
+      });
       return reply(200, { success: true });
     }
 
