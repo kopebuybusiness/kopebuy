@@ -106,3 +106,9 @@ footer{background:#121b16;color:#fff}
 
 .seller-promo-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
 .seller-promo-actions .btn{font-size:12px;padding:11px 14px}
+
+.tile-violet{background:linear-gradient(145deg,#e3f4e6,#c7e8cf)!important;color:#08723b!important}
+.tile-teal{background:linear-gradient(145deg,#fff0d5,#ffd99d)!important;color:#a45400!important}
+.tile-peach{background:linear-gradient(145deg,#ffeadc,#ffd1b2)!important;color:#b84b16!important}
+.tile-blue{background:linear-gradient(145deg,#fff7d8,#ffeb9b)!important;color:#7a5a00!important}
+.showcase-bottom b{color:#007a3d}
