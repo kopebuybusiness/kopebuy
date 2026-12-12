@@ -88,7 +88,8 @@ async function loadSellerProducts(){
   if(!snap.size){box.textContent='No products yet. Use Add product to publish your first listing.';return}
   box.innerHTML=snap.docs.map(d=>{const p=d.data();return `<div class="desk-record"><div><b>${esc(p.name||'Untitled product')}</b><small>UGX ${Number(p.price||0).toLocaleString()} · ${esc(p.category||'')} · ${esc(p.status||'published')}</small></div><div class="admin-actions"><button class="btn btn-light" data-seller-edit="${esc(d.id)}">Edit</button><button class="btn btn-light" data-seller-toggle="${esc(d.id)}" data-status="${p.status==='published'?'hidden':'published'}">${p.status==='published'?'Hide':'Publish'}</button><button class="btn btn-light" data-seller-delete="${esc(d.id)}">Remove</button></div></div>`}).join('');
   box.querySelectorAll('[data-seller-edit]').forEach(b=>b.onclick=()=>editOwnProduct(b.dataset.sellerEdit));
-  box.querySelectorAll('[data-seller-toggle]').forEach(b=>b.onclick=async()=>{try{await businessRequest({action:'set_product_status',productId:b.dataset.sellerToggle,status:b.dataset.status});await loadSellerProducts();await loadProducts();showToast('Listing status updated.')}catch(e){showToast(friendlyError(e))}});
+  box.querySelectorAll('[data-seller-toggle]').forEach(b=>b.onclick=async()=>{try{await businessRequest({action:'set_product_status',productId:b.dataset.sellerToggle,status:b.dataset.status});await loadSellerProducts();await loadProducts();
+loadAdvertisements();showToast('Listing status updated.')}catch(e){showToast(friendlyError(e))}});
   box.querySelectorAll('[data-seller-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this product listing?'))return;try{await businessRequest({action:'delete_product',productId:b.dataset.sellerDelete});await loadSellerProducts();await loadProducts();showToast('Product removed.')}catch(e){showToast(friendlyError(e))}});
  }catch(e){box.textContent='Could not load your products: '+friendlyError(e)}
 }
@@ -222,7 +223,7 @@ function whatsappHref(product){const number=normaliseUgandaNumber(product.whatsa
 function renderProductCards(items){
  const grid=$('#productGrid');
  if(!items.length){grid.innerHTML='<div class="empty-state"><div class="empty-icon">⌕</div><h3>No matching products yet</h3><p>Try a different keyword, category or location.</p></div>';return}
- grid.innerHTML=items.map(p=>'<article class="product-card"><div class="product-image">'+(p.imageUrl?'<img loading="lazy" src="'+esc(p.imageUrl)+'" alt="'+esc(p.name)+'">':'<span>✦</span>')+'</div><div class="product-info"><small>'+esc(p.category||'Marketplace')+' · '+esc(p.district||p.region||'Uganda')+'</small><h3>'+esc(p.name)+'</h3><b>UGX '+Number(p.price||0).toLocaleString()+'</b><p>'+esc((p.description||'').slice(0,100))+'</p><div class="product-contact">'+((p.sellerWhatsapp||p.whatsappNumber||p.sellerPhone)?'<a class="phone-link" href="tel:'+esc(p.sellerPhone||p.sellerWhatsapp||p.whatsappNumber)+'">Call seller</a><a class="whatsapp-link" target="_blank" rel="noopener noreferrer" href="'+esc(whatsappHref(p))+'">WhatsApp seller</a>':'<span>Seller has not added a contact number</span>')+'</div></div></article>').join('');
+ grid.innerHTML=items.map(p=>'<article class="product-card"><div class="product-image">'+(p.imageUrl?'<img loading="lazy" src="'+esc(p.imageUrl)+'" alt="'+esc(p.name)+'">':'<span>✦</span>')+(p.boostedUntil&&p.boostedUntil.toMillis&&p.boostedUntil.toMillis()>Date.now()?'<span class="boosted-badge">✦ BOOSTED</span>':'')+'</div><div class="product-info"><small>'+esc(p.category||'Marketplace')+' · '+esc(p.district||p.region||'Uganda')+'</small><h3>'+esc(p.name)+'</h3><b>UGX '+Number(p.price||0).toLocaleString()+'</b><p>'+esc((p.description||'').slice(0,100))+'</p><div class="product-contact">'+((p.sellerWhatsapp||p.whatsappNumber||p.sellerPhone)?'<a class="phone-link" href="tel:'+esc(p.sellerPhone||p.sellerWhatsapp||p.whatsappNumber)+'">Call seller</a><a class="whatsapp-link" target="_blank" rel="noopener noreferrer" href="'+esc(whatsappHref(p))+'">WhatsApp seller</a>':'<span>Seller has not added a contact number</span>')+'</div></div></article>').join('');
 }
 function applyMarketplaceFilters(){
  const term=($('#searchInput').value||'').trim().toLowerCase(),category=$('#categoryFilter').value,region=$('#regionFilter').value,district=($('#districtFilter').value||'').trim().toLowerCase();
@@ -232,10 +233,25 @@ function applyMarketplaceFilters(){
  });
  renderProductCards(found);
 }
+async function loadAdvertisements(){
+ const section=$('#sponsoredSection'),grid=$('#advertisementGrid');if(!section||!grid)return;
+ try{
+  const response=await fetch('/.netlify/functions/business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list_advertisements'})});
+  const data=await response.json();const ads=data.advertisements||[];
+  if(!response.ok||!ads.length){section.hidden=true;return}
+  grid.innerHTML=ads.map(ad=>{
+   const wa=normaliseUgandaNumber(ad.whatsapp||'');
+   const contact=wa&&/^256[0-9]{9}$/.test(wa)?'https://wa.me/'+wa+'?text='+encodeURIComponent('Hello '+(ad.sellerName||'')+', I saw your advert on KopeBuy and would like to know more.'):'';
+   const href=ad.link||contact;
+   return '<article class="sponsored-card"><span class="sponsored-label">✦ SPONSORED</span><h3>'+esc(ad.headline)+'</h3><p>'+esc(ad.description)+'</p><small>'+esc(ad.sellerName)+' · '+esc([ad.district,ad.region].filter(Boolean).join(', ')||'Uganda')+'</small>'+(href?'<a href="'+esc(href)+'" target="_blank" rel="noopener noreferrer">Contact business →</a>':'')+'</article>';
+  }).join('');
+  section.hidden=false;
+ }catch(e){section.hidden=true;console.warn('Sponsored listings unavailable',e)}
+}
 async function loadProducts(){
  try{
   const q=query(collection(db,'products'),where('status','==','published'),limit(100));
-  const snap=await getDocs(q);marketplaceProducts=snap.docs.map(d=>({...d.data(),id:d.id}));
+  const snap=await getDocs(q);marketplaceProducts=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>{const now=Date.now(),av=a.boostedUntil?.toMillis?a.boostedUntil.toMillis():0,bv=b.boostedUntil?.toMillis?b.boostedUntil.toMillis():0;return (bv>now?1:0)-(av>now?1:0)});
   applyMarketplaceFilters();
  }catch(e){console.warn('Products unavailable until Firestore is configured',e)}
 }
