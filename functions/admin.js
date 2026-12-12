@@ -94,6 +94,46 @@ exports.handler = async event => {
       return reply(200, { success: true });
     }
 
+    if (data.action === 'list_payments') {
+      const snap = await db.collection('sellerPayments').orderBy('createdAt','desc').limit(250).get();
+      return reply(200,{payments:snap.docs.map(cleanDoc)});
+    }
+
+    if (data.action === 'approve_promotion_payment') {
+      const id=text(data.paymentId,150);
+      if(!validId(id))return reply(400,{error:'Invalid payment request.'});
+      const ref=db.collection('sellerPayments').doc(id),snap=await ref.get();
+      if(!snap.exists)return reply(404,{error:'Payment request not found.'});
+      const payment=snap.data();
+      if(payment.status!=='payment_submitted')return reply(409,{error:'This payment request has already been processed.'});
+      const expiresAt=admin.firestore.Timestamp.fromDate(new Date(Date.now()+30*24*60*60*1000));
+      if(payment.type==='boost'){
+        const productRef=db.collection('products').doc(String(payment.productId||'')),product=await productRef.get();
+        if(!product.exists||product.data().sellerUid!==payment.uid)return reply(409,{error:'The boosted product no longer belongs to this seller.'});
+        await productRef.set({isBoosted:true,boostedUntil:expiresAt,boostedByPayment:id}, {merge:true});
+      } else if(payment.type==='advertisement'){
+        const adRef=db.collection('advertisements').doc(id);
+        await adRef.set({
+          uid:payment.uid,sellerName:payment.sellerName,headline:payment.headline,description:payment.description,
+          link:payment.link||'',whatsapp:payment.whatsapp||'',district:payment.district||'',region:payment.region||'',
+          status:'approved',createdAt:admin.firestore.FieldValue.serverTimestamp(),expiresAt
+        });
+        await db.collection('users').doc(payment.uid).set({advertisingStatus:'active',advertisingUntil:expiresAt},{merge:true});
+      } else return reply(400,{error:'Unknown promotion type.'});
+      await ref.update({status:'approved',approvedAt:admin.firestore.FieldValue.serverTimestamp(),approvedBy:decoded.email,expiresAt});
+      return reply(200,{success:true});
+    }
+
+    if (data.action === 'reject_promotion_payment') {
+      const id=text(data.paymentId,150);
+      if(!validId(id))return reply(400,{error:'Invalid payment request.'});
+      const ref=db.collection('sellerPayments').doc(id),snap=await ref.get();
+      if(!snap.exists)return reply(404,{error:'Payment request not found.'});
+      if(snap.data().status!=='payment_submitted')return reply(409,{error:'This payment request has already been processed.'});
+      await ref.update({status:'rejected',rejectedAt:admin.firestore.FieldValue.serverTimestamp(),rejectedBy:decoded.email});
+      return reply(200,{success:true});
+    }
+
     if (data.action === 'list_products') {
       const snap = await db.collection('products').orderBy('createdAt', 'desc').limit(250).get();
       return reply(200, { products: snap.docs.map(cleanDoc) });
