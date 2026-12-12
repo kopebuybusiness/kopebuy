@@ -4,7 +4,7 @@ import { firebaseConfig } from './firebase-config.js';
 
 const app=initializeApp(firebaseConfig),auth=getAuth(app);
 const $=s=>document.querySelector(s);
-let currentTab='overview', cache={applications:[],products:[],sellers:[]};
+let currentTab='overview', cache={applications:[],products:[],sellers:[],payments:[]};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>'UGX '+Number(v||0).toLocaleString('en-UG');
 function say(message){$('#message').textContent=message||''}
@@ -46,10 +46,16 @@ async function loadSellers(){
   (cache.sellers.length?cache.sellers.map(s=>'<div class="admin-row seller-admin-row" data-search="'+esc([s.name,s.email,s.sellerId,s.district,s.region].join(' ').toLowerCase())+'"><div><b>'+esc(s.name||'Seller')+'</b><small>'+esc(s.email||'')+'</small></div><div>'+esc(s.sellerId||'Seller ID not assigned')+'<small>'+esc(s.phone||'')+'</small></div><div>'+esc(s.district||'')+', '+esc(s.region||'')+'</div><div><span class="admin-status '+(s.accountStatus==='suspended'?'danger':'')+'">'+(s.accountStatus==='suspended'?'Suspended':esc(s.sellerStatus||s.status||'Active'))+'</span><small>Membership: '+esc(s.membershipStatus||'Not recorded')+'</small></div><div class="admin-actions">'+button('Edit details','data-edit-seller=\"'+esc(s.uid||s.id)+'\"','btn-primary')+button(s.accountStatus==='suspended'?'Restore access':'Suspend access','data-seller-access="'+esc(s.uid||s.id)+'" data-next="'+(s.accountStatus==='suspended'?'active':'suspended')+'"',s.accountStatus==='suspended'?'btn-primary':'btn-light')+'</div></div>').join(''):'<div class="admin-empty">No seller accounts found.</div>');
   $('#sellerSearch')?.addEventListener('input',e=>{const term=e.target.value.toLowerCase();document.querySelectorAll('.seller-admin-row').forEach(row=>row.hidden=!row.dataset.search.includes(term))});
 }
+async function loadPromotionPayments(){
+  const d=await api({action:'list_promotion_payments'});cache.payments=d.payments||[];
+  $('#adminContent').innerHTML='<div class="admin-title-row"><div><h2>Promotion payments</h2><p class="admin-note">Verify each MTN transaction in your merchant records before approving it. Approved boosts and adverts run for 30 days.</p></div>'+button('Refresh','id="refreshSection"')+'</div>'+
+  (cache.payments.length?cache.payments.map(p=>'<div class="admin-row"><div><b>'+esc(p.sellerName||'Seller')+'</b><small>'+esc(p.sellerPhone||'')+'</small></div><div><b>'+esc(p.productName||'Product')+'</b><small>'+esc(p.promotionType==='boost'?'Product boost':'Advertisement')+'</small></div><div>'+money(p.amount)+'</div><div><b>'+esc(p.status||'')+'</b><small>MTN ID: '+esc(p.transactionId||'—')+'</small></div><div class="admin-actions">'+(p.status==='payment_submitted'?button('Approve','data-approve-promotion="'+esc(p.id)+'"','btn-primary')+button('Reject','data-reject-promotion="'+esc(p.id)+'"'):'Reviewed')+'</div></div>').join(''):'<div class="admin-empty">No product boost or advertisement payment requests yet.</div>')+
+  '<p class="admin-note">KopeBuy does not automatically verify MTN payments. Approve only after matching the amount and transaction ID in your merchant account.</p>';
+}
 async function openTab(tab){
   currentTab=tab;document.querySelectorAll('[data-admin-tab]').forEach(b=>b.classList.toggle('active',b.dataset.adminTab===tab));
   $('#adminContent').innerHTML='<div class="admin-empty">Loading…</div>';
-  try{if(tab==='overview')await loadOverview();else if(tab==='applications')await loadApplications();else if(tab==='products')await loadProducts();else await loadSellers()}catch(e){showError(e)}
+  try{if(tab==='overview')await loadOverview();else if(tab==='applications')await loadApplications();else if(tab==='products')await loadProducts();else if(tab==='promotions')await loadPromotionPayments();else await loadSellers()}catch(e){showError(e)}
 }
 function openProductEditor(id){
   const p=cache.products.find(x=>x.id===id);if(!p)return;
@@ -90,6 +96,8 @@ $('#adminContent').addEventListener('click',async e=>{
   if(b.id==='refreshSection')return openTab(currentTab);
   if(b.dataset.approve){if(!confirm('Have you independently confirmed this MTN payment in your merchant records?'))return;const r=await api({action:'approve',applicationId:b.dataset.approve});alert('Seller approved. Login ID: '+r.sellerId);return loadApplications()}
   if(b.dataset.reject){if(!confirm('Reject this seller application?'))return;await api({action:'reject',applicationId:b.dataset.reject});return loadApplications()}
+  if(b.dataset.approvePromotion){if(!confirm('Have you checked this MTN transaction ID and confirmed the amount in your merchant records?'))return;await api({action:'approve_promotion_payment',paymentId:b.dataset.approvePromotion});alert('Promotion approved and activated for 30 days.');return loadPromotionPayments()}
+  if(b.dataset.rejectPromotion){if(!confirm('Reject this promotion payment request?'))return;await api({action:'reject_promotion_payment',paymentId:b.dataset.rejectPromotion});return loadPromotionPayments()}
   if(b.dataset.editProduct)return openProductEditor(b.dataset.editProduct);
   if(b.dataset.toggleProduct){const p=cache.products.find(x=>x.id===b.dataset.toggleProduct);const status=p?.status==='published'?'hidden':'published';if(!confirm((status==='hidden'?'Hide':'Publish')+' this product?'))return;await api({action:'update_product',productId:p.id,fields:{status}});return loadProducts()}
   if(b.dataset.deleteProduct){if(!confirm('Permanently remove this product listing? This cannot be undone.'))return;await api({action:'delete_product',productId:b.dataset.deleteProduct});return loadProducts()}
