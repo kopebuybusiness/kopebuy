@@ -23,7 +23,7 @@ service cloud.firestore {
             && request.resource.data.status == 'active')
         )
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name','email','phone','role','sellerApplicationId','sellerType','category',
+          'name','businessName','email','phone','whatsappNumber','role','sellerApplicationId','sellerType','category',
           'region','district','town','description','updatedAt','status','sellerStatus'
         ])
         && (
@@ -42,7 +42,7 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || owner());
       allow update: if signedIn() && resource.data.uid == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['transactionId','status','paymentSubmittedAt','updatedAt','name','phone','sellerType','category','region','district','town','description'])
+          .hasOnly(['transactionId','status','paymentSubmittedAt','updatedAt','name','businessName','phone','whatsappNumber','sellerType','category','region','district','town','description'])
         && request.resource.data.status in ['pending_payment','payment_submitted'];
       allow delete: if owner();
     }
