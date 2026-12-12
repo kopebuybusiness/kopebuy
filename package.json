@@ -1,0 +1,7 @@
+{
+  "name": "kopebuy-marketplace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KopeBuy Uganda marketplace with Firebase and Netlify Functions",
+  "dependencies": { "firebase-admin": "^12.7.0" }
+}
