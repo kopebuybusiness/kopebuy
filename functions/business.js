@@ -43,8 +43,6 @@ exports.handler = async event => {
   try {
     const authHeader=event.headers.authorization||event.headers.Authorization||'';
     const token=authHeader.replace(/^Bearer\\s+/i,'');
-    if (!token) return reply(401,{error:'Sign in first.'});
-    const data=JSON.parse(event.body||'{}');
     if (data.action === 'list_advertisements') {
       const snap = await db.collection('advertisements').limit(100).get();
       const now = Date.now();
@@ -54,6 +52,7 @@ exports.handler = async event => {
       }));
       return reply(200,{advertisements:ads});
     }
+    if (!token) return reply(401,{error:'Sign in first.'});
     const decoded=await admin.auth().verifyIdToken(token);
     const profileSnap=await db.collection('users').doc(decoded.uid).get();
     if (!profileSnap.exists || profileSnap.data().role!=='seller') return reply(403,{error:'Seller account access required.'});
