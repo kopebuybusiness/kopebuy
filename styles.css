@@ -103,3 +103,6 @@ footer{background:#121b16;color:#fff}
 .seller-registration-form label small{display:block;color:#7a847b;font-size:11px;margin-top:5px}
 #sponsoredSection[hidden]{display:none!important}
 @media(max-width:700px){.hero{margin:12px 4% 18px;padding:13px;border-radius:23px}.hero-copy{padding:22px 18px;border-radius:18px}.hero:after{font-size:30px;right:6%;top:3%}.sponsored-grid{grid-template-columns:1fr}.search-wrap{border-radius:18px}.seller-banner{border-radius:20px}}
+
+.seller-promo-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.seller-promo-actions .btn{font-size:12px;padding:11px 14px}
