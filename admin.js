@@ -93,7 +93,8 @@ $('#adminContent').addEventListener('click',async e=>{
   if(b.dataset.editProduct)return openProductEditor(b.dataset.editProduct);
   if(b.dataset.toggleProduct){const p=cache.products.find(x=>x.id===b.dataset.toggleProduct);const status=p?.status==='published'?'hidden':'published';if(!confirm((status==='hidden'?'Hide':'Publish')+' this product?'))return;await api({action:'update_product',productId:p.id,fields:{status}});return loadProducts()}
   if(b.dataset.deleteProduct){if(!confirm('Permanently remove this product listing? This cannot be undone.'))return;await api({action:'delete_product',productId:b.dataset.deleteProduct});return loadProducts()}
-  if(b.dataset.editSeller)return openSellerEditor(b.dataset.editSeller);\n  if(b.dataset.sellerAccess){const next=b.dataset.next;const promptText=next==='suspended'?'Suspend this seller’s account? They will not be able to publish or use Business Desk.':'Restore this seller’s account access?';if(!confirm(promptText))return;await api({action:'set_seller_access',uid:b.dataset.sellerAccess,accountStatus:next});return loadSellers()}
+  if(b.dataset.editSeller)return openSellerEditor(b.dataset.editSeller);
+  if(b.dataset.sellerAccess){const next=b.dataset.next;const promptText=next==='suspended'?'Suspend this seller’s account? They will not be able to publish or use Business Desk.':'Restore this seller’s account access?';if(!confirm(promptText))return;await api({action:'set_seller_access',uid:b.dataset.sellerAccess,accountStatus:next});return loadSellers()}
  }catch(err){alert(err.message||'Action failed.')}
 });
 $('#adminModal').addEventListener('click',e=>{if(e.target.id==='adminModal')$('#adminModal').hidden=true});
