@@ -45,3 +45,51 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
 
 .desk-record .admin-actions button{background:#f1f3fa;color:#3d4964;border:1px solid #e7ebf3}
 .desk-record .desk-record-end button[data-desk-delete]{background:#fff0f1;color:#bd4d61;border:0}
+
+
+/* KopeBuy warm Uganda palette + subtle starfield */
+:root{--ink:#15251c;--muted:#68766f;--purple:#087b42;--teal:#00a65a;--line:#eee5d6;--page:#fffbf3;--shadow-soft:0 18px 55px rgba(24,76,47,.11)}
+body{background:#fffbf3;color:#17251d;position:relative}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.30;background-image:radial-gradient(circle at 8% 14%,#ff9d2f 0 1.5px,transparent 2px),radial-gradient(circle at 78% 28%,#087b42 0 1.5px,transparent 2px),radial-gradient(circle at 42% 76%,#f7bd38 0 1.5px,transparent 2px),radial-gradient(circle at 92% 83%,#ff8a00 0 1px,transparent 2px),radial-gradient(circle at 22% 55%,#087b42 0 1px,transparent 2px);background-size:190px 170px,230px 210px,170px 190px,210px 180px,250px 220px}
+.announcement{background:#075e35;color:#fff}.announcement-dot{background:#ffd166}
+.site-header{background:rgba(255,255,255,.96);border-bottom-color:#eee2cf}
+.brand-mark{background:linear-gradient(145deg,#007a3d,#ff9b20);box-shadow:0 6px 16px #007a3d33}
+.brand-accent{color:#087b42}
+.desktop-nav a:hover,.footer-links a:hover,.arrow-link{color:#e67e00}
+.btn-primary{background:linear-gradient(115deg,#007a3d,#00a651);box-shadow:0 8px 18px #007a3d30}
+.btn-ghost,.btn-light{background:#edf5ee;color:#12613a}
+.hero{max-width:none;margin:18px 4% 42px;padding:42px max(calc((100% - 1180px)/2),5%);min-height:470px;border-radius:28px;background:radial-gradient(circle at 85% 20%,#ffe4b4 0,transparent 28%),linear-gradient(125deg,#ff8a00 0%,#ff6b00 50%,#ffb81c 100%);position:relative;overflow:hidden}
+.hero:before{content:"✦  ·     ✧       ·     ✦";position:absolute;right:6%;top:14%;font-size:38px;letter-spacing:22px;color:#fff8;pointer-events:none}
+.hero:after{content:"✧       ✦        ·       ✧";position:absolute;right:12%;bottom:16%;font-size:24px;letter-spacing:18px;color:#fff7;pointer-events:none}
+.hero-copy{position:relative;z-index:2;background:#fff;border-radius:24px;padding:34px 36px;max-width:760px;box-shadow:0 22px 55px #47200024}
+.hero-copy .eyebrow{display:inline-block;background:#e9f6ed;color:#007a3d;padding:8px 13px;border-radius:999px}
+.hero h1 span{background:linear-gradient(100deg,#ff8a00,#007a3d);background-clip:text;color:transparent}
+.hero-copy>p{color:#59645d}
+.hero-art{filter:drop-shadow(0 15px 25px #6c390033)}
+.search-wrap{background:#fff;border-color:#f0e3d0;box-shadow:0 18px 45px #75451712}
+.searchbar{background:#fff7e9;border-color:#f4d6a7}
+.searchbar .btn-primary{background:#007a3d}
+.category-card{border-color:#efe4d3;background:#fffdf8;box-shadow:0 7px 22px #60431a08}
+.category-icon{background:#e8f5eb;color:#087b42}
+.category-card:nth-child(3n+2) .category-icon{background:#fff0d7;color:#e87900}
+.category-card:hover{border-color:#ffbd68;box-shadow:0 14px 30px #95601c18}
+.featured-section{background:linear-gradient(180deg,#fff8ec,#f9fff9)}
+.product-card{border-color:#efe5d6;box-shadow:0 9px 25px #4e3d2410;transition:transform .2s,box-shadow .2s}
+.product-card:hover{transform:translateY(-4px);box-shadow:0 16px 35px #4e3d241c}
+.product-info small{color:#d87800}
+.product-info>b{color:#087b42;font-size:15px}
+.seller-banner{background:radial-gradient(circle at 95% 0%,#ffffff30,transparent 28%),linear-gradient(115deg,#006b38,#00964c 55%,#f18a16);box-shadow:0 18px 45px #12683a22}
+.seller-banner:after{border-color:#ffffff30}
+.seller-stats div{background:#ffffff18;border-color:#ffffff40}
+.steps article{background:#fffdf8;border-color:#efe4d3}
+.steps article>span{color:#e27c00}
+footer{background:#10251a}
+.footer-bottom b{color:#ffc247}
+.product-promo-badge{display:inline-flex;margin:0 0 6px;padding:5px 9px;border-radius:99px;background:#fff0d5;color:#a95b00;font-size:9px;font-weight:900;letter-spacing:.5px}
+.seller-payment-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.seller-payment-actions button{min-height:56px;line-height:1.4;white-space:normal}
+.phone-input{display:flex;align-items:center;border:1px solid #e4e7f0;border-radius:9px;overflow:hidden;background:#f7f8fc}
+.phone-input span{padding:12px 13px;background:#e8f5eb;color:#087b42;font-weight:900;font-size:12px;border-right:1px solid #dce9df}
+.phone-input input{border:0!important;border-radius:0!important;box-shadow:none!important}
+.phone-hint{font-size:10px;color:#7e879b;font-weight:500}
+@media(max-width:650px){.hero{margin:12px 3% 28px;padding:18px;background:linear-gradient(140deg,#ff8a00,#ffb81c)}.hero-copy{padding:26px 20px}.seller-payment-actions{grid-template-columns:1fr}.site-header{padding:0 4%}}
