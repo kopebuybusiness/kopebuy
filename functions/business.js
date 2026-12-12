@@ -49,6 +49,57 @@ exports.handler = async event => {
     if (!profileSnap.exists || profileSnap.data().role!=='seller') return reply(403,{error:'Seller account access required.'});
     if (profileSnap.data().accountStatus==='suspended') return reply(403,{error:'This seller account is currently suspended. Contact KopeBuy support.'});
     const data=JSON.parse(event.body||'{}');
+    if (data.action === 'publish_product') {
+      const p = data.product || {};
+      const name = text(p.name, 120);
+      const category = text(p.category, 80);
+      const description = text(p.description, 1500);
+      const price = number(p.price, 'product price');
+      const imageUrl = text(p.imageUrl, 1200);
+      if (!name || !category || !description) return reply(400, { error: 'Complete the product name, category and description.' });
+      if (imageUrl && !/^https:\\/\\/res\\.cloudinary\\.com\\/brxkxr4g\\/image\\/upload\\//.test(imageUrl)) return reply(400, { error: 'Product photos must use KopeBuy’s Cloudinary image upload.' });
+      const ref = db.collection('products').doc();
+      await ref.set({
+        id: ref.id, sellerUid: decoded.uid, name, price, category, description, imageUrl,
+        sellerName: text(profileSnap.data().name || decoded.name || 'KopeBuy seller', 120),
+        sellerPhone: text(profileSnap.data().phone, 40),
+        district: text(profileSnap.data().district, 80),
+        region: text(profileSnap.data().region, 40),
+        status: 'published',
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return reply(200, { success: true, productId: ref.id });
+    }
+
+    if (['edit_product','set_product_status','delete_product'].includes(data.action)) {
+      const productId = text(data.productId, 150);
+      if (!/^[A-Za-z0-9_-]{1,150}$/.test(productId)) return reply(400, { error: 'Invalid product listing.' });
+      const ref = db.collection('products').doc(productId);
+      const snap = await ref.get();
+      if (!snap.exists || snap.data().sellerUid !== decoded.uid) return reply(404, { error: 'This product does not belong to your seller account.' });
+      if (data.action === 'delete_product') {
+        await ref.delete();
+        return reply(200, { success: true });
+      }
+      const changes = {};
+      if (data.action === 'set_product_status') {
+        if (!['published','hidden'].includes(data.status)) return reply(400, { error: 'Invalid listing status.' });
+        changes.status = data.status;
+      } else {
+        const p = data.fields || {};
+        if (Object.prototype.hasOwnProperty.call(p, 'name')) changes.name = text(p.name, 120);
+        if (Object.prototype.hasOwnProperty.call(p, 'category')) changes.category = text(p.category, 80);
+        if (Object.prototype.hasOwnProperty.call(p, 'description')) changes.description = text(p.description, 1500);
+        if (Object.prototype.hasOwnProperty.call(p, 'price')) changes.price = number(p.price, 'product price');
+        if (!Object.keys(changes).length) return reply(400, { error: 'No product changes supplied.' });
+        if (changes.name === '' || changes.category === '' || changes.description === '') return reply(400, { error: 'Product name, category and description cannot be empty.' });
+      }
+      changes.updatedAt = admin.firestore.FieldValue.serverTimestamp();
+      await ref.update(changes);
+      return reply(200, { success: true });
+    }
+
     const type=String(data.type||'');
     if (!allowed.has(type)) return reply(400,{error:'Choose a valid Business Desk section.'});
     const base=db.collection('businessDesk').doc(decoded.uid).collection(type);
