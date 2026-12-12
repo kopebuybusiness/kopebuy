@@ -33,7 +33,7 @@ function clean(type, input) {
   if (type==='stock') return { item:text(x.item,120), sku:text(x.sku,60), quantity:number(x.quantity,'quantity'), unitCost:number(x.unitCost,'unit cost'), sellingPrice:number(x.sellingPrice,'selling price') };
   if (type==='notes') return { title:text(x.title,120), body:text(x.body,3000) };
   if (type==='customers') return { name:text(x.name,120), phone:text(x.phone,40), email:text(x.email,160), location:text(x.location,140), notes:text(x.notes,500) };
-  if (type==='calculations') return { label:text(x.label,120), first:number(x.first,'first number'), operator:['+','-','*','/'].includes(x.operator)?x.operator:'+', second:number(x.second,'second number'), result:number(x.result,'calculation result') };
+  if (type==='calculations') return { label:text(x.label,120), first:signedNumber(x.first,'first number'), operator:['+','-','*','/'].includes(x.operator)?x.operator:'+', second:signedNumber(x.second,'second number'), result:signedNumber(x.result,'calculation result') };
   throw new Error('Unknown Business Desk section.');
 }
 
