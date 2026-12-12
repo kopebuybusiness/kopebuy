@@ -29,7 +29,7 @@ exports.handler = async event => {
 
   try {
     const authHeader = event.headers.authorization || event.headers.Authorization || '';
-    const token = authHeader.replace(/^Bearer\\s+/i, '');
+    const token = authHeader.replace(/^Bearer\s+/i, '');
     if (!token) return reply(401, { error: 'Sign in first.' });
     const decoded = await admin.auth().verifyIdToken(token);
     const ownerEmail = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
