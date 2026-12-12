@@ -146,6 +146,30 @@ exports.handler = async event => {
       return reply(200, { success: true });
     }
 
+    if (data.action === 'update_seller') {
+      const uid = text(data.uid, 150);
+      if (!validId(uid)) return reply(400, { error: 'Invalid seller account.' });
+      const ref = db.collection('users').doc(uid);
+      const snap = await ref.get();
+      if (!snap.exists || snap.data().role !== 'seller') return reply(404, { error: 'Seller account not found.' });
+      const allowed = ['name','phone','sellerType','category','region','district','town','description'];
+      const fields = {};
+      for (const key of allowed) if (Object.prototype.hasOwnProperty.call(data.fields || {}, key)) {
+        const limits = { name:120, phone:40, sellerType:60, category:80, region:40, district:80, town:100, description:1200 };
+        fields[key] = text(data.fields[key], limits[key]);
+      }
+      if (!Object.keys(fields).length) return reply(400, { error: 'No seller details were supplied.' });
+      fields.profileUpdatedAt = admin.firestore.FieldValue.serverTimestamp();
+      fields.profileUpdatedBy = decoded.email;
+      await ref.set(fields, { merge: true });
+      const applicationId = snap.data().sellerApplicationId;
+      if (applicationId) {
+        const appRef = db.collection('sellerApplications').doc(String(applicationId));
+        if ((await appRef.get()).exists) await appRef.set({ ...fields, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      }
+      return reply(200, { success: true });
+    }
+
     return reply(400, { error: 'Unknown action.' });
   } catch (error) {
     console.error('KopeBuy owner function error:', error);
