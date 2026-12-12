@@ -78,7 +78,7 @@ exports.handler = async event => {
       if(type==='advertisement'){
         record.headline=text(data.headline,120);record.description=text(data.description,300);record.link=text(data.link,500);
         if(!record.headline||!record.description)return reply(400,{error:'Enter an advert headline and description.'});
-        if(record.link&&!/^https:\\/\\//i.test(record.link))return reply(400,{error:'Advert links must start with https://'});
+        if(record.link&&!record.link.toLowerCase().startsWith('https://'))return reply(400,{error:'Advert links must start with https://'});
         record.whatsapp=text(profileSnap.data().whatsappNumber||profileSnap.data().phone,40);
         record.region=text(profileSnap.data().region,40);record.district=text(profileSnap.data().district,80);
       }
