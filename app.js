@@ -228,8 +228,10 @@ function whatsappHref(product){
  return 'https://wa.me/'+number+'?text='+encodeURIComponent(message);
 }
 function renderProductCards(items){
- const grid=$('#productGrid');
- if(!items.length){grid.innerHTML='<div class="empty-state"><div class="empty-icon">⌕</div><h3>No matching products yet</h3><p>Try a different keyword, category or location.</p></div>';return}
+ const grid=$('#productGrid'),section=$('#latestProducts');
+ if(!grid||!section)return;
+ if(!items.length){grid.innerHTML='';section.hidden=true;return}
+ section.hidden=false;
  grid.innerHTML=items.map(p=>{
   const number=normaliseUgandaNumber(p.whatsappNumber||p.sellerWhatsapp||p.sellerPhone||p.phone||'');
   const validPhone=/^256[0-9]{9}$/.test(number);
@@ -270,7 +272,10 @@ async function loadProducts(){
   applyMarketplaceFilters();
  }catch(e){console.warn('Products unavailable until Firestore is configured',e)}
 }
-function renderCategories(){const grid=$('#categoryGrid');grid.innerHTML=categories.map((c,i)=>`<button class="category-card" type="button" data-category="${esc(c)}"><span class="category-icon">${icons[i]}</span><b>${esc(c)}</b><span class="category-arrow">↗</span></button>`).join('');$('#categoryFilter').innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');grid.querySelectorAll('button').forEach(b=>b.onclick=()=>{$('#categoryFilter').value=b.dataset.category;applyMarketplaceFilters();location.hash='discover';$('#productGrid').scrollIntoView({behavior:'smooth',block:'start'});});}
+function renderCategories(){
+ const select=$('#categoryFilter');
+ select.innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+}
 async function isOwner(user){
  if(!user)return false;
  try{
