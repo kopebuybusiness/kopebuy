@@ -129,7 +129,8 @@ async function showDeskSection(type){
     }
     try{await businessRequest({action:'create',type,record});showToast('Record saved.');await showDeskSection(type)}catch(err){showToast(err.message||'Could not save record.')}
   };
-  panel.querySelectorAll('[data-desk-edit]').forEach(b=>b.onclick=()=>editDeskRecord(b.dataset.deskType,b.dataset.deskEdit));\n  panel.querySelectorAll('[data-desk-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this saved record?'))return;try{await businessRequest({action:'delete',type:b.dataset.deskType,id:b.dataset.deskDelete});await showDeskSection(type)}catch(err){showToast(err.message)}});
+  panel.querySelectorAll('[data-desk-edit]').forEach(b=>b.onclick=()=>editDeskRecord(b.dataset.deskType,b.dataset.deskEdit));
+  panel.querySelectorAll('[data-desk-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this saved record?'))return;try{await businessRequest({action:'delete',type:b.dataset.deskType,id:b.dataset.deskDelete});await showDeskSection(type)}catch(err){showToast(err.message)}});
  }catch(err){panel.innerHTML='<div class="admin-empty">'+esc(err.message||'Could not load records.')+'</div>'}
 }
 async function editDeskRecord(type,id){
