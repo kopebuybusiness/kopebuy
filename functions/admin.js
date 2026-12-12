@@ -106,6 +106,8 @@ exports.handler = async event => {
       if(!snap.exists)return reply(404,{error:'Payment request not found.'});
       const payment=snap.data();
       if(payment.status!=='payment_submitted')return reply(409,{error:'This payment request has already been processed.'});
+      const expectedAmount=payment.type==='boost'?20000:payment.type==='advertisement'?5000:0;
+      if(!expectedAmount||Number(payment.amount)!==expectedAmount)return reply(400,{error:'The payment request amount does not match the promotion price.'});
       const expiresAt=admin.firestore.Timestamp.fromDate(new Date(Date.now()+30*24*60*60*1000));
       if(payment.type==='boost'){
         const productRef=db.collection('products').doc(String(payment.productId||'')),product=await productRef.get();

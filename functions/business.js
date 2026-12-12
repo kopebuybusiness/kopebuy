@@ -41,8 +41,7 @@ exports.handler = async event => {
   if (event.httpMethod==='OPTIONS') return reply(200,{});
   if (event.httpMethod!=='POST') return reply(405,{error:'POST required'});
   try {
-    const authHeader=event.headers.authorization||event.headers.Authorization||'';
-    const token=authHeader.replace(/^Bearer\s+/i,'');
+    const data = JSON.parse(event.body || '{}');
     if (data.action === 'list_advertisements') {
       const snap = await db.collection('advertisements').limit(100).get();
       const now = Date.now();
@@ -52,7 +51,10 @@ exports.handler = async event => {
       }));
       return reply(200,{advertisements:ads});
     }
-    if (!token) return reply(401,{error:'Sign in first.'});
+    const authHeader=event.headers.authorization||event.headers.Authorization||'';
+    const token=authHeader.replace(/^Bearer\s+/i,'');
+    if (!token)
+ return reply(401,{error:'Sign in first.'});
     const decoded=await admin.auth().verifyIdToken(token);
     const profileSnap=await db.collection('users').doc(decoded.uid).get();
     if (!profileSnap.exists || profileSnap.data().role!=='seller') return reply(403,{error:'Seller account access required.'});
@@ -102,8 +104,10 @@ exports.handler = async event => {
       await ref.set({
         id: ref.id, sellerUid: decoded.uid, name, price, category, description, imageUrl,
         sellerName: text(profileSnap.data().businessName || profileSnap.data().name || decoded.name || 'KopeBuy seller', 120),
-        sellerPhone: text(profileSnap.data().phone, 40),
+        businessName: text(profileSnap.data().businessName || profileSnap.data().name || decoded.name || 'KopeBuy seller', 120),
+        sellerPhone: text(profileSnap.data().phone || profileSnap.data().whatsappNumber, 40),
         sellerWhatsapp: text(profileSnap.data().whatsappNumber || profileSnap.data().phone, 40),
+        whatsappNumber: text(profileSnap.data().whatsappNumber || profileSnap.data().phone, 40),
         district: text(profileSnap.data().district, 80),
         region: text(profileSnap.data().region, 40),
         status: 'published',
