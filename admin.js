@@ -4,7 +4,7 @@ import { firebaseConfig } from './firebase-config.js';
 
 const app=initializeApp(firebaseConfig),auth=getAuth(app);
 const $=s=>document.querySelector(s);
-let currentTab='overview', cache={applications:[],products:[],sellers:[]};
+let currentTab='overview', cache={applications:[],products:[],sellers:[],payments:[]};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>'UGX '+Number(v||0).toLocaleString('en-UG');
 function say(message){$('#message').textContent=message||''}
@@ -46,10 +46,15 @@ async function loadSellers(){
   (cache.sellers.length?cache.sellers.map(s=>'<div class="admin-row seller-admin-row" data-search="'+esc([s.name,s.email,s.sellerId,s.district,s.region].join(' ').toLowerCase())+'"><div><b>'+esc(s.name||'Seller')+'</b><small>'+esc(s.email||'')+'</small></div><div>'+esc(s.sellerId||'Seller ID not assigned')+'<small>'+esc(s.phone||'')+'</small></div><div>'+esc(s.district||'')+', '+esc(s.region||'')+'</div><div><span class="admin-status '+(s.accountStatus==='suspended'?'danger':'')+'">'+(s.accountStatus==='suspended'?'Suspended':esc(s.sellerStatus||s.status||'Active'))+'</span><small>Membership: '+esc(s.membershipStatus||'Not recorded')+'</small></div><div class="admin-actions">'+button('Edit details','data-edit-seller=\"'+esc(s.uid||s.id)+'\"','btn-primary')+button(s.accountStatus==='suspended'?'Restore access':'Suspend access','data-seller-access="'+esc(s.uid||s.id)+'" data-next="'+(s.accountStatus==='suspended'?'active':'suspended')+'"',s.accountStatus==='suspended'?'btn-primary':'btn-light')+'</div></div>').join(''):'<div class="admin-empty">No seller accounts found.</div>');
   $('#sellerSearch')?.addEventListener('input',e=>{const term=e.target.value.toLowerCase();document.querySelectorAll('.seller-admin-row').forEach(row=>row.hidden=!row.dataset.search.includes(term))});
 }
+async function loadPayments(){
+ const d=await api({action:'list_payments'});cache.payments=d.payments||[];
+ $('#adminContent').innerHTML='<div class="admin-title-row"><div><h2>Promotion payments</h2><p class="admin-note">Verify each MTN transaction in the merchant records before approving. Boosts and adverts run for 30 days after approval.</p></div>'+button('Refresh','id="refreshSection"')+'</div>'+
+ (cache.payments.length?cache.payments.map(p=>'<div class="admin-row"><div><b>'+esc(p.sellerName||'Seller')+'</b><small>'+esc(p.type==='boost'?'Product boost':'Advertisement')+'</small></div><div>'+money(p.amount)+'<small>30 days</small></div><div><b>MTN ID</b><small>'+esc(p.transactionId||'Not supplied')+'</small></div><div><span class="admin-status '+(p.status==='approved'?'':p.status==='rejected'?'danger':'warn')+'">'+esc(p.status||'pending')+'</span><small>'+esc(p.headline||p.productId||'')+'</small></div><div class="admin-actions">'+(p.status==='payment_submitted'?button('Approve','data-approve-payment="'+esc(p.id)+'"','btn-primary')+button('Reject','data-reject-payment="'+esc(p.id)+'"'):'—')+'</div></div>').join(''):'<div class="admin-empty">No promotion payment requests yet.</div>');
+}
 async function openTab(tab){
   currentTab=tab;document.querySelectorAll('[data-admin-tab]').forEach(b=>b.classList.toggle('active',b.dataset.adminTab===tab));
   $('#adminContent').innerHTML='<div class="admin-empty">Loading…</div>';
-  try{if(tab==='overview')await loadOverview();else if(tab==='applications')await loadApplications();else if(tab==='products')await loadProducts();else await loadSellers()}catch(e){showError(e)}
+  try{if(tab==='overview')await loadOverview();else if(tab==='applications')await loadApplications();else if(tab==='products')await loadProducts();else if(tab==='payments')await loadPayments();else await loadSellers()}catch(e){showError(e)}
 }
 function openProductEditor(id){
   const p=cache.products.find(x=>x.id===id);if(!p)return;
@@ -88,6 +93,8 @@ $('#adminContent').addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  try{
   if(b.id==='refreshSection')return openTab(currentTab);
+  if(b.dataset.approvePayment){if(!confirm('Have you checked this MTN transaction in your merchant records and confirmed the correct amount?'))return;await api({action:'approve_promotion_payment',paymentId:b.dataset.approvePayment});alert('Promotion approved and activated for 30 days.');return loadPayments()}
+  if(b.dataset.rejectPayment){if(!confirm('Reject this promotion payment request?'))return;await api({action:'reject_promotion_payment',paymentId:b.dataset.rejectPayment});return loadPayments()}
   if(b.dataset.approve){if(!confirm('Have you independently confirmed this MTN payment in your merchant records?'))return;const r=await api({action:'approve',applicationId:b.dataset.approve});alert('Seller approved. Login ID: '+r.sellerId);return loadApplications()}
   if(b.dataset.reject){if(!confirm('Reject this seller application?'))return;await api({action:'reject',applicationId:b.dataset.reject});return loadApplications()}
   if(b.dataset.editProduct)return openProductEditor(b.dataset.editProduct);
