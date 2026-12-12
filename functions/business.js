@@ -48,6 +48,7 @@ exports.handler = async event => {
     const profileSnap=await db.collection('users').doc(decoded.uid).get();
     if (!profileSnap.exists || profileSnap.data().role!=='seller') return reply(403,{error:'Seller account access required.'});
     if (profileSnap.data().accountStatus==='suspended') return reply(403,{error:'This seller account is currently suspended. Contact KopeBuy support.'});
+    if (profileSnap.data().sellerStatus==='rejected') return reply(403,{error:'Your seller application was rejected. Contact KopeBuy support before publishing or managing listings.'});
     const data=JSON.parse(event.body||'{}');
     if (data.action === 'publish_product') {
       const p = data.product || {};
