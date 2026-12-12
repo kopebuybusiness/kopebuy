@@ -149,3 +149,15 @@ footer{background:linear-gradient(120deg,#101d18,#123b28 60%,#172b23)}
 .seller-id-box{background:#edf8ef;border-color:#9ac9a7;color:#087b45}
 .status-pill{background:#fff3d9;color:#98600a}
 .category-grid,.categories-section{display:none!important}
+
+/* Owner console shares the marketplace's warm green-and-gold starfield */
+.admin-login,.admin-side,.admin-main-panel,.admin-edit-card{background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border-color:#e4eee4;box-shadow:0 18px 48px rgba(24,50,37,.09)}
+.admin-login{border-radius:22px}
+.admin-side button.active{background:#e8f5eb;color:#087b45}
+.admin-kpi{background:linear-gradient(145deg,#f2faf3,#fff5e5);border-color:#e6eee3}
+.admin-kpi b{color:#087b45}
+.admin-title-row h2,.admin-top h1{color:#173b2a}
+.admin-edit-modal{background:rgba(9,25,17,.76);backdrop-filter:blur(8px)}
+.admin-edit-card{background:linear-gradient(145deg,#fff,#fffaf1 70%,#f0faf2)}
+.announcement{background:linear-gradient(90deg,#063b25,#087b45,#123b28)}
+.announcement span{color:#ffca62}
