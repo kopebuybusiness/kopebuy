@@ -65,6 +65,7 @@ function openProductEditor(id){
     '<label>Description<textarea name="description" maxlength="1500" rows="4">'+esc(p.description)+'</textarea></label>'+
     '<label>Seller name<input name="sellerName" value="'+esc(p.sellerName)+'"></label>'+
     '<label>Seller phone<input name="sellerPhone" value="'+esc(p.sellerPhone)+'"></label>'+
+    '<label>Seller WhatsApp<input name="sellerWhatsapp" value="'+esc(p.sellerWhatsapp||p.sellerPhone)+'"></label>'+
     '<label>Image URL<input name="imageUrl" value="'+esc(p.imageUrl)+'"></label>'+
     '<button class="btn btn-primary full" type="submit">Save product changes</button></form>';
   $('#adminModal').hidden=false;$('#closeAdminModal').onclick=()=>$('#adminModal').hidden=true;
@@ -73,8 +74,10 @@ function openProductEditor(id){
 function openSellerEditor(uid){
   const seller=cache.sellers.find(x=>(x.uid||x.id)===uid);if(!seller)return;
   $('#adminModalContent').innerHTML='<button class="modal-close" id="closeAdminModal" aria-label="Close">×</button><h2>Edit seller profile</h2><p class="admin-note">The seller login email and seller ID are kept unchanged.</p><form id="editSellerForm">'+
-   '<label>Seller / business name<input name="name" maxlength="120" required value="'+esc(seller.name)+'"></label>'+
+   '<label>Contact person name<input name="name" maxlength="120" required value="'+esc(seller.name)+'"></label>'+
+   '<label>Business / shop name<input name="businessName" maxlength="120" value="'+esc(seller.businessName||seller.name)+'"></label>'+
    '<label>Phone number<input name="phone" maxlength="40" value="'+esc(seller.phone)+'"></label>'+
+   '<label>WhatsApp number (+256 format)<input name="whatsappNumber" maxlength="40" value="'+esc(seller.whatsappNumber||seller.phone)+'"></label>'+
    '<label>Seller type<input name="sellerType" maxlength="60" value="'+esc(seller.sellerType)+'"></label>'+
    '<label>Category<input name="category" maxlength="80" value="'+esc(seller.category)+'"></label>'+
    '<label>Region<input name="region" maxlength="40" value="'+esc(seller.region)+'"></label>'+
