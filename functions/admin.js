@@ -102,7 +102,7 @@ exports.handler = async event => {
     if (data.action === 'update_product') {
       const id = text(data.productId, 150);
       if (!validId(id)) return reply(400, { error: 'Invalid product.' });
-      const allowed = ['name','price','category','description','sellerName','sellerPhone','district','region','imageUrl','status'];
+      const allowed = ['name','price','category','description','sellerName','sellerPhone','sellerWhatsapp','district','region','imageUrl','status'];
       const changes = {};
       for (const key of allowed) if (Object.prototype.hasOwnProperty.call(data.fields || {}, key)) changes[key] = data.fields[key];
       if (Object.prototype.hasOwnProperty.call(changes, 'name')) changes.name = text(changes.name, 120);
@@ -110,6 +110,7 @@ exports.handler = async event => {
       if (Object.prototype.hasOwnProperty.call(changes, 'description')) changes.description = text(changes.description, 1500);
       if (Object.prototype.hasOwnProperty.call(changes, 'sellerName')) changes.sellerName = text(changes.sellerName, 120);
       if (Object.prototype.hasOwnProperty.call(changes, 'sellerPhone')) changes.sellerPhone = text(changes.sellerPhone, 35);
+      if (Object.prototype.hasOwnProperty.call(changes, 'sellerWhatsapp')) changes.sellerWhatsapp = text(changes.sellerWhatsapp, 40);
       if (Object.prototype.hasOwnProperty.call(changes, 'district')) changes.district = text(changes.district, 80);
       if (Object.prototype.hasOwnProperty.call(changes, 'region')) changes.region = text(changes.region, 40);
       if (Object.prototype.hasOwnProperty.call(changes, 'imageUrl')) changes.imageUrl = text(changes.imageUrl, 1200);
@@ -152,10 +153,10 @@ exports.handler = async event => {
       const ref = db.collection('users').doc(uid);
       const snap = await ref.get();
       if (!snap.exists || snap.data().role !== 'seller') return reply(404, { error: 'Seller account not found.' });
-      const allowed = ['name','phone','sellerType','category','region','district','town','description'];
+      const allowed = ['name','businessName','phone','whatsappNumber','sellerType','category','region','district','town','description'];
       const fields = {};
       for (const key of allowed) if (Object.prototype.hasOwnProperty.call(data.fields || {}, key)) {
-        const limits = { name:120, phone:40, sellerType:60, category:80, region:40, district:80, town:100, description:1200 };
+        const limits = { name:120, businessName:120, phone:40, whatsappNumber:40, sellerType:60, category:80, region:40, district:80, town:100, description:1200 };
         fields[key] = text(data.fields[key], limits[key]);
       }
       if (!Object.keys(fields).length) return reply(400, { error: 'No seller details were supplied.' });
