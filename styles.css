@@ -50,7 +50,7 @@ button:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
 /* KopeBuy warm Uganda palette + subtle starfield */
 :root{--ink:#15251c;--muted:#68766f;--purple:#087b42;--teal:#00a65a;--line:#eee5d6;--page:#fffbf3;--shadow-soft:0 18px 55px rgba(24,76,47,.11)}
 body{background:#fffbf3;color:#17251d;position:relative}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opacity:.30;background-image:radial-gradient(circle at 8% 14%,#ff9d2f 0 1.5px,transparent 2px),radial-gradient(circle at 78% 28%,#087b42 0 1.5px,transparent 2px),radial-gradient(circle at 42% 76%,#f7bd38 0 1.5px,transparent 2px),radial-gradient(circle at 92% 83%,#ff8a00 0 1px,transparent 2px),radial-gradient(circle at 22% 55%,#087b42 0 1px,transparent 2px);background-size:190px 170px,230px 210px,170px 190px,210px 180px,250px 220px}
+body{background-color:#fffbf3;color:#17251d;position:relative;background-image:radial-gradient(circle at 8% 14%,#ff9d2f 0 1.3px,transparent 2px),radial-gradient(circle at 78% 28%,#087b42 0 1.3px,transparent 2px),radial-gradient(circle at 42% 76%,#f7bd38 0 1.2px,transparent 2px),radial-gradient(circle at 92% 83%,#ff8a00 0 1px,transparent 2px),radial-gradient(circle at 22% 55%,#087b42 0 1px,transparent 2px);background-size:190px 170px,230px 210px,170px 190px,210px 180px,250px 220px;background-attachment:fixed}
 .announcement{background:#075e35;color:#fff}.announcement-dot{background:#ffd166}
 .site-header{background:rgba(255,255,255,.96);border-bottom-color:#eee2cf}
 .brand-mark{background:linear-gradient(145deg,#007a3d,#ff9b20);box-shadow:0 6px 16px #007a3d33}
@@ -93,3 +93,5 @@ footer{background:#10251a}
 .phone-input input{border:0!important;border-radius:0!important;box-shadow:none!important}
 .phone-hint{font-size:10px;color:#7e879b;font-weight:500}
 @media(max-width:650px){.hero{margin:12px 3% 28px;padding:18px;background:linear-gradient(140deg,#ff8a00,#ffb81c)}.hero-copy{padding:26px 20px}.seller-payment-actions{grid-template-columns:1fr}.site-header{padding:0 4%}}
+
+.product-image{background:linear-gradient(135deg,#fff0d6,#e6f7e8);color:#087b42}
