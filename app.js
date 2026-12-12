@@ -323,3 +323,4 @@ $('#year').textContent=new Date().getFullYear();
 renderCategories();
 onAuthStateChanged(auth,user=>updateAuthUI(user));
 loadProducts();
+loadAdvertisements();
