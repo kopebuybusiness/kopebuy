@@ -219,17 +219,32 @@ async function openProductForm(){
     }
   });
 }
-function whatsappHref(product){const number=normaliseUgandaNumber(product.whatsappNumber||product.sellerWhatsapp||product.sellerPhone||product.phone||'');if(!/^256[0-9]{9}$/.test(number))return '';const seller=product.sellerName||'seller';const message='Hello '+seller+', I saw '+(product.name||'a product')+' on KopeBuy and I would like to know more. Is it still available?';return 'https://wa.me/'+number+'?text='+encodeURIComponent(message)}
+function whatsappHref(product){
+ const number=normaliseUgandaNumber(product.whatsappNumber||product.sellerWhatsapp||product.sellerPhone||product.phone||'');
+ if(!/^256[0-9]{9}$/.test(number))return '';
+ const business=product.businessName||product.sellerName||'seller';
+ const productName=product.name||'product';
+ const message='Hello '+business+', I have seen a product which is '+productName+' on KopeBuy and I would like us to connect.';
+ return 'https://wa.me/'+number+'?text='+encodeURIComponent(message);
+}
 function renderProductCards(items){
  const grid=$('#productGrid');
  if(!items.length){grid.innerHTML='<div class="empty-state"><div class="empty-icon">⌕</div><h3>No matching products yet</h3><p>Try a different keyword, category or location.</p></div>';return}
- grid.innerHTML=items.map(p=>'<article class="product-card"><div class="product-image">'+(p.imageUrl?'<img loading="lazy" src="'+esc(p.imageUrl)+'" alt="'+esc(p.name)+'">':'<span>✦</span>')+(p.boostedUntil&&p.boostedUntil.toMillis&&p.boostedUntil.toMillis()>Date.now()?'<span class="boosted-badge">✦ BOOSTED</span>':'')+'</div><div class="product-info"><small>'+esc(p.category||'Marketplace')+' · '+esc(p.district||p.region||'Uganda')+'</small><h3>'+esc(p.name)+'</h3><b>UGX '+Number(p.price||0).toLocaleString()+'</b><p>'+esc((p.description||'').slice(0,100))+'</p><div class="product-contact">'+((p.sellerWhatsapp||p.whatsappNumber||p.sellerPhone)?'<a class="phone-link" href="tel:'+esc(p.sellerPhone||p.sellerWhatsapp||p.whatsappNumber)+'">Call seller</a><a class="whatsapp-link" target="_blank" rel="noopener noreferrer" href="'+esc(whatsappHref(p))+'">WhatsApp seller</a>':'<span>Seller has not added a contact number</span>')+'</div></div></article>').join('');
+ grid.innerHTML=items.map(p=>{
+  const number=normaliseUgandaNumber(p.whatsappNumber||p.sellerWhatsapp||p.sellerPhone||p.phone||'');
+  const validPhone=/^256[0-9]{9}$/.test(number);
+  const wa=whatsappHref(p);
+  const boosted=p.boostedUntil&&p.boostedUntil.toMillis&&p.boostedUntil.toMillis()>Date.now();
+  return '<article class="product-card"><div class="product-image">'+(p.imageUrl?'<img loading="lazy" src="'+esc(p.imageUrl)+'" alt="'+esc(p.name)+'">':'<span>✦</span>')+(boosted?'<span class="boosted-badge">✦ BOOSTED</span>':'')+'</div><div class="product-info"><small>'+esc(p.category||'Marketplace')+' · '+esc(p.district||p.region||'Uganda')+'</small><h3>'+esc(p.name)+'</h3><b>UGX '+Number(p.price||0).toLocaleString()+'</b><p>'+esc((p.description||'').slice(0,100))+'</p><div class="product-contact">'+(validPhone?'<a class="phone-link" href="tel:+'+number+'">Call seller</a><a class="whatsapp-link" target="_blank" rel="noopener noreferrer" href="'+esc(wa)+'">WhatsApp seller</a>':'<span>Seller has not added a valid contact number</span>')+'</div></div></article>';
+ }).join('');
 }
 function applyMarketplaceFilters(){
  const term=($('#searchInput').value||'').trim().toLowerCase(),category=$('#categoryFilter').value,region=$('#regionFilter').value,district=($('#districtFilter').value||'').trim().toLowerCase();
+ const knownCategories=categories.filter(c=>c!=='Other');
  const found=marketplaceProducts.filter(p=>{
-  const hay=[p.name,p.description,p.category,p.sellerName,p.district,p.region].join(' ').toLowerCase();
-  return (!term||hay.includes(term))&&(!category||p.category===category)&&(!region||p.region===region)&&(!district||String(p.district||'').toLowerCase().includes(district));
+  const hay=[p.name,p.description,p.category,p.sellerName,p.businessName,p.district,p.region].join(' ').toLowerCase();
+  const categoryMatch=!category||(category==='Other'?(p.category==='Other'||!knownCategories.includes(p.category)):p.category===category);
+  return (!term||hay.includes(term))&&categoryMatch&&(!region||p.region===region)&&(!district||String(p.district||'').toLowerCase().includes(district));
  });
  renderProductCards(found);
 }
