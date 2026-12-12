@@ -62,8 +62,9 @@ exports.handler = async event => {
       const ref = db.collection('products').doc();
       await ref.set({
         id: ref.id, sellerUid: decoded.uid, name, price, category, description, imageUrl,
-        sellerName: text(profileSnap.data().name || decoded.name || 'KopeBuy seller', 120),
+        sellerName: text(profileSnap.data().businessName || profileSnap.data().name || decoded.name || 'KopeBuy seller', 120),
         sellerPhone: text(profileSnap.data().phone, 40),
+        sellerWhatsapp: text(profileSnap.data().whatsappNumber || profileSnap.data().phone, 40),
         district: text(profileSnap.data().district, 80),
         region: text(profileSnap.data().region, 40),
         status: 'published',
