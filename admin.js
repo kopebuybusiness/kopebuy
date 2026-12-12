@@ -43,7 +43,7 @@ async function loadSellers(){
   const d=await api({action:'list_sellers'});cache.sellers=d.sellers||[];
   $('#adminContent').innerHTML='<div class="admin-title-row"><div><h2>Seller management</h2><p class="admin-note">Review seller profiles and control account access.</p></div>'+button('Refresh','id="refreshSection"')+'</div>'+
   '<input id="sellerSearch" class="admin-search" placeholder="Search sellers by name, email, ID or district…">'+
-  (cache.sellers.length?cache.sellers.map(s=>'<div class="admin-row seller-admin-row" data-search="'+esc([s.name,s.email,s.sellerId,s.district,s.region].join(' ').toLowerCase())+'"><div><b>'+esc(s.name||'Seller')+'</b><small>'+esc(s.email||'')+'</small></div><div>'+esc(s.sellerId||'Seller ID not assigned')+'<small>'+esc(s.phone||'')+'</small></div><div>'+esc(s.district||'')+', '+esc(s.region||'')+'</div><div><span class="admin-status '+(s.accountStatus==='suspended'?'danger':'')+'">'+(s.accountStatus==='suspended'?'Suspended':esc(s.sellerStatus||s.status||'Active'))+'</span><small>Membership: '+esc(s.membershipStatus||'Not recorded')+'</small></div><div class="admin-actions">'+button(s.accountStatus==='suspended'?'Restore access':'Suspend access','data-seller-access="'+esc(s.uid||s.id)+'" data-next="'+(s.accountStatus==='suspended'?'active':'suspended')+'"',s.accountStatus==='suspended'?'btn-primary':'btn-light')+'</div></div>').join(''):'<div class="admin-empty">No seller accounts found.</div>');
+  (cache.sellers.length?cache.sellers.map(s=>'<div class="admin-row seller-admin-row" data-search="'+esc([s.name,s.email,s.sellerId,s.district,s.region].join(' ').toLowerCase())+'"><div><b>'+esc(s.name||'Seller')+'</b><small>'+esc(s.email||'')+'</small></div><div>'+esc(s.sellerId||'Seller ID not assigned')+'<small>'+esc(s.phone||'')+'</small></div><div>'+esc(s.district||'')+', '+esc(s.region||'')+'</div><div><span class="admin-status '+(s.accountStatus==='suspended'?'danger':'')+'">'+(s.accountStatus==='suspended'?'Suspended':esc(s.sellerStatus||s.status||'Active'))+'</span><small>Membership: '+esc(s.membershipStatus||'Not recorded')+'</small></div><div class="admin-actions">'+button('Edit details','data-edit-seller=\"'+esc(s.uid||s.id)+'\"','btn-primary')+button(s.accountStatus==='suspended'?'Restore access':'Suspend access','data-seller-access="'+esc(s.uid||s.id)+'" data-next="'+(s.accountStatus==='suspended'?'active':'suspended')+'"',s.accountStatus==='suspended'?'btn-primary':'btn-light')+'</div></div>').join(''):'<div class="admin-empty">No seller accounts found.</div>');
   $('#sellerSearch')?.addEventListener('input',e=>{const term=e.target.value.toLowerCase();document.querySelectorAll('.seller-admin-row').forEach(row=>row.hidden=!row.dataset.search.includes(term))});
 }
 async function openTab(tab){
@@ -65,6 +65,21 @@ function openProductEditor(id){
   $('#adminModal').hidden=false;$('#closeAdminModal').onclick=()=>$('#adminModal').hidden=true;
   $('#editProductForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),fields=Object.fromEntries(f.entries());fields.price=Number(fields.price);try{await api({action:'update_product',productId:id,fields});$('#adminModal').hidden=true;await loadProducts()}catch(err){alert(err.message)}};
 }
+function openSellerEditor(uid){
+  const seller=cache.sellers.find(x=>(x.uid||x.id)===uid);if(!seller)return;
+  $('#adminModalContent').innerHTML='<button class="modal-close" id="closeAdminModal" aria-label="Close">×</button><h2>Edit seller profile</h2><p class="admin-note">The seller login email and seller ID are kept unchanged.</p><form id="editSellerForm">'+
+   '<label>Seller / business name<input name="name" maxlength="120" required value="'+esc(seller.name)+'"></label>'+
+   '<label>Phone number<input name="phone" maxlength="40" value="'+esc(seller.phone)+'"></label>'+
+   '<label>Seller type<input name="sellerType" maxlength="60" value="'+esc(seller.sellerType)+'"></label>'+
+   '<label>Category<input name="category" maxlength="80" value="'+esc(seller.category)+'"></label>'+
+   '<label>Region<input name="region" maxlength="40" value="'+esc(seller.region)+'"></label>'+
+   '<label>District<input name="district" maxlength="80" value="'+esc(seller.district)+'"></label>'+
+   '<label>Town / village<input name="town" maxlength="100" value="'+esc(seller.town)+'"></label>'+
+   '<label>Business description<textarea name="description" maxlength="1200" rows="4">'+esc(seller.description)+'</textarea></label>'+
+   '<button class="btn btn-primary full" type="submit">Save seller details</button></form>';
+  $('#adminModal').hidden=false;$('#closeAdminModal').onclick=()=>$('#adminModal').hidden=true;
+  $('#editSellerForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),fields=Object.fromEntries(f.entries());try{await api({action:'update_seller',uid,fields});$('#adminModal').hidden=true;await loadSellers()}catch(err){alert(err.message)}};
+}
 $('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);say('Signing in…');try{await signInWithEmailAndPassword(auth,f.get('email').trim(),f.get('password'));}catch(err){say(err.message)}};
 async function logout(){await signOut(auth)}
 $('#logout').onclick=logout;$('#logoutTop').onclick=logout;$('#refresh').onclick=()=>openTab(currentTab);$('#year').textContent=new Date().getFullYear();
@@ -78,7 +93,7 @@ $('#adminContent').addEventListener('click',async e=>{
   if(b.dataset.editProduct)return openProductEditor(b.dataset.editProduct);
   if(b.dataset.toggleProduct){const p=cache.products.find(x=>x.id===b.dataset.toggleProduct);const status=p?.status==='published'?'hidden':'published';if(!confirm((status==='hidden'?'Hide':'Publish')+' this product?'))return;await api({action:'update_product',productId:p.id,fields:{status}});return loadProducts()}
   if(b.dataset.deleteProduct){if(!confirm('Permanently remove this product listing? This cannot be undone.'))return;await api({action:'delete_product',productId:b.dataset.deleteProduct});return loadProducts()}
-  if(b.dataset.sellerAccess){const next=b.dataset.next;const promptText=next==='suspended'?'Suspend this seller’s account? They will not be able to publish or use Business Desk.':'Restore this seller’s account access?';if(!confirm(promptText))return;await api({action:'set_seller_access',uid:b.dataset.sellerAccess,accountStatus:next});return loadSellers()}
+  if(b.dataset.editSeller)return openSellerEditor(b.dataset.editSeller);\n  if(b.dataset.sellerAccess){const next=b.dataset.next;const promptText=next==='suspended'?'Suspend this seller’s account? They will not be able to publish or use Business Desk.':'Restore this seller’s account access?';if(!confirm(promptText))return;await api({action:'set_seller_access',uid:b.dataset.sellerAccess,accountStatus:next});return loadSellers()}
  }catch(err){alert(err.message||'Action failed.')}
 });
 $('#adminModal').addEventListener('click',e=>{if(e.target.id==='adminModal')$('#adminModal').hidden=true});
