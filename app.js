@@ -58,15 +58,15 @@ async function loadSellerProducts(){
   if(!snap.size){box.textContent='No products yet. Use Add product to publish your first listing.';return}
   box.innerHTML=snap.docs.map(d=>{const p=d.data();return `<div class="desk-record"><div><b>${esc(p.name||'Untitled product')}</b><small>UGX ${Number(p.price||0).toLocaleString()} · ${esc(p.category||'')} · ${esc(p.status||'published')}</small></div><div class="admin-actions"><button class="btn btn-light" data-seller-edit="${esc(d.id)}">Edit</button><button class="btn btn-light" data-seller-toggle="${esc(d.id)}" data-status="${p.status==='published'?'hidden':'published'}">${p.status==='published'?'Hide':'Publish'}</button><button class="btn btn-light" data-seller-delete="${esc(d.id)}">Remove</button></div></div>`}).join('');
   box.querySelectorAll('[data-seller-edit]').forEach(b=>b.onclick=()=>editOwnProduct(b.dataset.sellerEdit));
-  box.querySelectorAll('[data-seller-toggle]').forEach(b=>b.onclick=async()=>{try{await updateDoc(doc(db,'products',b.dataset.sellerToggle),{status:b.dataset.status,updatedAt:serverTimestamp()});await loadSellerProducts();await loadProducts();showToast('Listing status updated.')}catch(e){showToast(friendlyError(e))}});
-  box.querySelectorAll('[data-seller-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this product listing?'))return;try{await deleteDoc(doc(db,'products',b.dataset.sellerDelete));await loadSellerProducts();await loadProducts();showToast('Product removed.')}catch(e){showToast(friendlyError(e))}});
+  box.querySelectorAll('[data-seller-toggle]').forEach(b=>b.onclick=async()=>{try{await businessRequest({action:'set_product_status',productId:b.dataset.sellerToggle,status:b.dataset.status});await loadSellerProducts();await loadProducts();showToast('Listing status updated.')}catch(e){showToast(friendlyError(e))}});
+  box.querySelectorAll('[data-seller-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this product listing?'))return;try{await businessRequest({action:'delete_product',productId:b.dataset.sellerDelete});await loadSellerProducts();await loadProducts();showToast('Product removed.')}catch(e){showToast(friendlyError(e))}});
  }catch(e){box.textContent='Could not load your products: '+friendlyError(e)}
 }
 async function editOwnProduct(id){
  const snap=await getDoc(doc(db,'products',id));if(!snap.exists()||snap.data().sellerUid!==auth.currentUser?.uid)return showToast('Product not found in your listings.');
  const p=snap.data();
  openModal(`<div class="modal-kicker">SELLER STUDIO</div><h2>Edit product</h2><form id="ownEditProduct"><label>Product name<input name="name" value="${esc(p.name)}" required maxlength="120"></label><label>Price (UGX)<input name="price" type="number" min="0" value="${esc(p.price)}" required></label><label>Category<input name="category" value="${esc(p.category)}" required></label><label>Description<textarea name="description" rows="3" required>${esc(p.description)}</textarea></label><button class="btn btn-primary full" type="submit">Save changes</button></form>`);
- $('#ownEditProduct').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await updateDoc(doc(db,'products',id),{name:String(f.get('name')).trim(),price:Number(f.get('price')),category:String(f.get('category')).trim(),description:String(f.get('description')).trim(),updatedAt:serverTimestamp()});openSellerDashboard((await getDoc(doc(db,'users',auth.currentUser.uid))).data());await loadProducts();showToast('Product updated.')}catch(err){showToast(friendlyError(err))}};
+ $('#ownEditProduct').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);try{await businessRequest({action:'edit_product',productId:id,fields:{name:String(f.get('name')).trim(),price:Number(f.get('price')),category:String(f.get('category')).trim(),description:String(f.get('description')).trim()}});openSellerDashboard((await getDoc(doc(db,'users',auth.currentUser.uid))).data());await loadProducts();showToast('Product updated.')}catch(err){showToast(friendlyError(err))}};
 }
 
 async function businessRequest(payload){
@@ -178,8 +178,7 @@ async function openProductForm(){
         const ud=await up.json();if(!up.ok)throw new Error(ud.error?.message||'Photo upload failed. You can try again without a photo.');imageUrl=ud.secure_url||'';
       }
       message.textContent='Publishing your product…';
-      const id=crypto.randomUUID();
-      await setDoc(doc(db,'products',id),{id,sellerUid:user.uid,name,price,category:categoryName,description,imageUrl,sellerName:p.data().name||user.displayName||'KopeBuy seller',sellerPhone:p.data().phone||'',district:p.data().district||'',region:p.data().region||'',status:'published',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+      await businessRequest({action:'publish_product',product:{name,price,category:categoryName,description,imageUrl}});
       showToast('Product published on KopeBuy.');
       openSellerDashboard(p.data());
     }catch(err){
