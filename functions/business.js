@@ -42,14 +42,53 @@ exports.handler = async event => {
   if (event.httpMethod!=='POST') return reply(405,{error:'POST required'});
   try {
     const authHeader=event.headers.authorization||event.headers.Authorization||'';
-    const token=authHeader.replace(/^Bearer\\s+/i,'');
+    const token=authHeader.replace(/^Bearer\s+/i,'');
+    if (data.action === 'list_advertisements') {
+      const snap = await db.collection('advertisements').limit(100).get();
+      const now = Date.now();
+      const ads = snap.docs.map(d => ({ id:d.id, ...d.data() })).filter(a => a.status==='approved' && a.expiresAt && typeof a.expiresAt.toMillis==='function' && a.expiresAt.toMillis()>now).map(a => ({
+        id:a.id, sellerName:text(a.sellerName,120), headline:text(a.headline,120), description:text(a.description,300),
+        link:text(a.link,500), whatsapp:text(a.whatsapp,40), district:text(a.district,80), region:text(a.region,40)
+      }));
+      return reply(200,{advertisements:ads});
+    }
     if (!token) return reply(401,{error:'Sign in first.'});
     const decoded=await admin.auth().verifyIdToken(token);
     const profileSnap=await db.collection('users').doc(decoded.uid).get();
     if (!profileSnap.exists || profileSnap.data().role!=='seller') return reply(403,{error:'Seller account access required.'});
     if (profileSnap.data().accountStatus==='suspended') return reply(403,{error:'This seller account is currently suspended. Contact KopeBuy support.'});
     if (profileSnap.data().sellerStatus==='rejected') return reply(403,{error:'Your seller application was rejected. Contact KopeBuy support before publishing or managing listings.'});
-    const data=JSON.parse(event.body||'{}');
+    if (data.action === 'create_promotion_request') {
+      const type = data.type;
+      if (!['boost','advertisement'].includes(type)) return reply(400,{error:'Choose a valid promotion type.'});
+      const transactionId = text(data.transactionId,80).toUpperCase();
+      if (!transactionId) return reply(400,{error:'Enter the MTN transaction ID.'});
+      const amount = type==='boost'?20000:5000;
+      const duplicate = await db.collection('sellerPayments').where('transactionId','==',transactionId).limit(1).get();
+      if (!duplicate.empty) return reply(409,{error:'This transaction ID has already been submitted.'});
+      let productId='';
+      if (type==='boost') {
+        productId=text(data.productId,150);
+        if (!/^[A-Za-z0-9_-]{1,150}$/.test(productId)) return reply(400,{error:'Choose a product to boost.'});
+        const product=await db.collection('products').doc(productId).get();
+        if (!product.exists || product.data().sellerUid!==decoded.uid) return reply(404,{error:'That product was not found in your listings.'});
+      }
+      const ref=db.collection('sellerPayments').doc();
+      const record={uid:decoded.uid,sellerName:text(profileSnap.data().businessName||profileSnap.data().name,120),type,amount,transactionId,productId,status:'payment_submitted',createdAt:admin.firestore.FieldValue.serverTimestamp()};
+      if(type==='advertisement'){
+        record.headline=text(data.headline,120);record.description=text(data.description,300);record.link=text(data.link,500);
+        if(!record.headline||!record.description)return reply(400,{error:'Enter an advert headline and description.'});
+        if(record.link&&!record.link.toLowerCase().startsWith('https://'))return reply(400,{error:'Advert links must start with https://'});
+        record.whatsapp=text(profileSnap.data().whatsappNumber||profileSnap.data().phone,40);
+        record.region=text(profileSnap.data().region,40);record.district=text(profileSnap.data().district,80);
+      }
+      await ref.set(record);
+      return reply(200,{success:true,paymentId:ref.id,status:'payment_submitted'});
+    }
+    if (data.action === 'list_my_payments') {
+      const snap=await db.collection('sellerPayments').where('uid','==',decoded.uid).limit(100).get();
+      return reply(200,{payments:snap.docs.map(d=>({id:d.id,...d.data(),createdAt:stamp(d.data().createdAt)})).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))});
+    }
     if (data.action === 'publish_product') {
       const p = data.product || {};
       const name = text(p.name, 120);
@@ -62,8 +101,9 @@ exports.handler = async event => {
       const ref = db.collection('products').doc();
       await ref.set({
         id: ref.id, sellerUid: decoded.uid, name, price, category, description, imageUrl,
-        sellerName: text(profileSnap.data().name || decoded.name || 'KopeBuy seller', 120),
+        sellerName: text(profileSnap.data().businessName || profileSnap.data().name || decoded.name || 'KopeBuy seller', 120),
         sellerPhone: text(profileSnap.data().phone, 40),
+        sellerWhatsapp: text(profileSnap.data().whatsappNumber || profileSnap.data().phone, 40),
         district: text(profileSnap.data().district, 80),
         region: text(profileSnap.data().region, 40),
         status: 'published',

@@ -29,7 +29,7 @@ exports.handler = async event => {
 
   try {
     const authHeader = event.headers.authorization || event.headers.Authorization || '';
-    const token = authHeader.replace(/^Bearer\\s+/i, '');
+    const token = authHeader.replace(/^Bearer\s+/i, '');
     if (!token) return reply(401, { error: 'Sign in first.' });
     const decoded = await admin.auth().verifyIdToken(token);
     const ownerEmail = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
@@ -94,6 +94,46 @@ exports.handler = async event => {
       return reply(200, { success: true });
     }
 
+    if (data.action === 'list_payments') {
+      const snap = await db.collection('sellerPayments').orderBy('createdAt','desc').limit(250).get();
+      return reply(200,{payments:snap.docs.map(cleanDoc)});
+    }
+
+    if (data.action === 'approve_promotion_payment') {
+      const id=text(data.paymentId,150);
+      if(!validId(id))return reply(400,{error:'Invalid payment request.'});
+      const ref=db.collection('sellerPayments').doc(id),snap=await ref.get();
+      if(!snap.exists)return reply(404,{error:'Payment request not found.'});
+      const payment=snap.data();
+      if(payment.status!=='payment_submitted')return reply(409,{error:'This payment request has already been processed.'});
+      const expiresAt=admin.firestore.Timestamp.fromDate(new Date(Date.now()+30*24*60*60*1000));
+      if(payment.type==='boost'){
+        const productRef=db.collection('products').doc(String(payment.productId||'')),product=await productRef.get();
+        if(!product.exists||product.data().sellerUid!==payment.uid)return reply(409,{error:'The boosted product no longer belongs to this seller.'});
+        await productRef.set({isBoosted:true,boostedUntil:expiresAt,boostedByPayment:id}, {merge:true});
+      } else if(payment.type==='advertisement'){
+        const adRef=db.collection('advertisements').doc(id);
+        await adRef.set({
+          uid:payment.uid,sellerName:payment.sellerName,headline:payment.headline,description:payment.description,
+          link:payment.link||'',whatsapp:payment.whatsapp||'',district:payment.district||'',region:payment.region||'',
+          status:'approved',createdAt:admin.firestore.FieldValue.serverTimestamp(),expiresAt
+        });
+        await db.collection('users').doc(payment.uid).set({advertisingStatus:'active',advertisingUntil:expiresAt},{merge:true});
+      } else return reply(400,{error:'Unknown promotion type.'});
+      await ref.update({status:'approved',approvedAt:admin.firestore.FieldValue.serverTimestamp(),approvedBy:decoded.email,expiresAt});
+      return reply(200,{success:true});
+    }
+
+    if (data.action === 'reject_promotion_payment') {
+      const id=text(data.paymentId,150);
+      if(!validId(id))return reply(400,{error:'Invalid payment request.'});
+      const ref=db.collection('sellerPayments').doc(id),snap=await ref.get();
+      if(!snap.exists)return reply(404,{error:'Payment request not found.'});
+      if(snap.data().status!=='payment_submitted')return reply(409,{error:'This payment request has already been processed.'});
+      await ref.update({status:'rejected',rejectedAt:admin.firestore.FieldValue.serverTimestamp(),rejectedBy:decoded.email});
+      return reply(200,{success:true});
+    }
+
     if (data.action === 'list_products') {
       const snap = await db.collection('products').orderBy('createdAt', 'desc').limit(250).get();
       return reply(200, { products: snap.docs.map(cleanDoc) });
@@ -102,7 +142,7 @@ exports.handler = async event => {
     if (data.action === 'update_product') {
       const id = text(data.productId, 150);
       if (!validId(id)) return reply(400, { error: 'Invalid product.' });
-      const allowed = ['name','price','category','description','sellerName','sellerPhone','district','region','imageUrl','status'];
+      const allowed = ['name','price','category','description','sellerName','sellerPhone','sellerWhatsapp','district','region','imageUrl','status'];
       const changes = {};
       for (const key of allowed) if (Object.prototype.hasOwnProperty.call(data.fields || {}, key)) changes[key] = data.fields[key];
       if (Object.prototype.hasOwnProperty.call(changes, 'name')) changes.name = text(changes.name, 120);
@@ -110,6 +150,7 @@ exports.handler = async event => {
       if (Object.prototype.hasOwnProperty.call(changes, 'description')) changes.description = text(changes.description, 1500);
       if (Object.prototype.hasOwnProperty.call(changes, 'sellerName')) changes.sellerName = text(changes.sellerName, 120);
       if (Object.prototype.hasOwnProperty.call(changes, 'sellerPhone')) changes.sellerPhone = text(changes.sellerPhone, 35);
+      if (Object.prototype.hasOwnProperty.call(changes, 'sellerWhatsapp')) changes.sellerWhatsapp = text(changes.sellerWhatsapp, 40);
       if (Object.prototype.hasOwnProperty.call(changes, 'district')) changes.district = text(changes.district, 80);
       if (Object.prototype.hasOwnProperty.call(changes, 'region')) changes.region = text(changes.region, 40);
       if (Object.prototype.hasOwnProperty.call(changes, 'imageUrl')) changes.imageUrl = text(changes.imageUrl, 1200);
@@ -152,10 +193,10 @@ exports.handler = async event => {
       const ref = db.collection('users').doc(uid);
       const snap = await ref.get();
       if (!snap.exists || snap.data().role !== 'seller') return reply(404, { error: 'Seller account not found.' });
-      const allowed = ['name','phone','sellerType','category','region','district','town','description'];
+      const allowed = ['name','businessName','phone','whatsappNumber','sellerType','category','region','district','town','description'];
       const fields = {};
       for (const key of allowed) if (Object.prototype.hasOwnProperty.call(data.fields || {}, key)) {
-        const limits = { name:120, phone:40, sellerType:60, category:80, region:40, district:80, town:100, description:1200 };
+        const limits = { name:120, businessName:120, phone:40, whatsappNumber:40, sellerType:60, category:80, region:40, district:80, town:100, description:1200 };
         fields[key] = text(data.fields[key], limits[key]);
       }
       if (!Object.keys(fields).length) return reply(400, { error: 'No seller details were supplied.' });
