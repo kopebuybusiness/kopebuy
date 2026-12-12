@@ -112,3 +112,40 @@ footer{background:#121b16;color:#fff}
 .tile-peach{background:linear-gradient(145deg,#ffeadc,#ffd1b2)!important;color:#b84b16!important}
 .tile-blue{background:linear-gradient(145deg,#fff7d8,#ffeb9b)!important;color:#7a5a00!important}
 .showcase-bottom b{color:#007a3d}
+
+
+/* KopeBuy refreshed page backgrounds and compact marketplace layout */
+:root{--ink:#17233d;--muted:#68758e;--purple:#087b45;--purple2:#00a65a;--cyan:#ff9a21;--bg:#fffaf1;--line:#efe6d7;--shadow:0 18px 50px rgba(24,50,37,.10)}
+body{background-color:#fffaf1;background-image:radial-gradient(circle at 7% 12%,rgba(255,166,49,.32) 0 1.4px,transparent 2px),radial-gradient(circle at 78% 19%,rgba(0,122,61,.24) 0 1.3px,transparent 2px),radial-gradient(circle at 34% 68%,rgba(255,193,7,.28) 0 1.2px,transparent 2px),radial-gradient(circle at 92% 82%,rgba(0,122,61,.20) 0 1px,transparent 2px),linear-gradient(135deg,#fffaf1,#f3fbf5 55%,#fff5e8);background-size:190px 170px,230px 210px,170px 190px,210px 180px,100% 100%;background-attachment:fixed}
+.site-header{background:rgba(255,255,255,.94);backdrop-filter:blur(14px);border-bottom-color:#e8efe8}
+.brand-mark{background:linear-gradient(135deg,#007a3d,#ff9a21);box-shadow:0 7px 16px #007a3d33}
+.brand-accent{color:#087b45}
+.desktop-nav a:hover,.footer-links a:hover,.arrow-link{color:#087b45}
+.btn-primary{background:linear-gradient(110deg,#007a3d,#00a65a);box-shadow:0 8px 18px #007a3d33}
+.btn-ghost{background:#e9f5ed;color:#087b45}
+.btn-light{background:#fff3df;color:#8a4b08}
+.hero{max-width:none;padding-left:max(calc((100% - 1160px)/2),5%);padding-right:max(calc((100% - 1160px)/2),5%);background:radial-gradient(circle at 82% 22%,rgba(255,178,63,.22),transparent 24%),radial-gradient(circle at 9% 82%,rgba(0,122,61,.10),transparent 30%),linear-gradient(120deg,rgba(255,250,241,.97),rgba(237,249,239,.96))}
+.hero h1 span{background:linear-gradient(100deg,#007a3d,#ff8a00);background-clip:text}
+.hero-card{box-shadow:0 28px 70px rgba(24,50,37,.16)}
+.eyebrow,.searchbar>span,.text-btn,.category-icon,.category-arrow{color:#087b45}
+.search-wrap{background:rgba(255,255,255,.94);border-color:#e6eee5;box-shadow:0 16px 45px rgba(24,50,37,.08)}
+.searchbar{background:#fffaf1;border-color:#f2e5d0}
+.searchbar .btn{background:linear-gradient(110deg,#007a3d,#00a65a)}
+.featured-section{background:rgba(255,255,255,.74);border-top:1px solid #f0e8db;border-bottom:1px solid #f0e8db}
+.product-card,.sponsored-card{border-color:#e7eee6;box-shadow:0 12px 30px rgba(24,50,37,.06)}
+.product-image{background:linear-gradient(135deg,#fff0d8,#e3f5e8);color:#087b45}
+.seller-banner{background:radial-gradient(circle at 90% 10%,rgba(255,180,55,.34),transparent 28%),linear-gradient(115deg,#07532f,#087b45 58%,#0c7259)}
+.seller-banner:after{border-color:#ffffff30}
+.seller-banner .btn-white{color:#087b45}
+.steps article{background:rgba(255,255,255,.9);border-color:#e7eee6}
+footer{background:linear-gradient(120deg,#101d18,#123b28 60%,#172b23)}
+.brand-footer .brand-mark{background:linear-gradient(135deg,#00a65a,#ff9a21)}
+.modal-backdrop{background:rgba(9,25,17,.76);backdrop-filter:blur(8px)}
+.modal{background:linear-gradient(145deg,#fff 0%,#fffaf1 70%,#f0faf2 100%)}
+.auth-art{background:radial-gradient(circle at 15% 10%,#ff9a21 0,transparent 34%),linear-gradient(145deg,#063b25,#087b45 62%,#153e30)}
+.auth-tabs button.active{color:#087b45}
+.payment-card{background:linear-gradient(120deg,#fff0d8,#e8f7eb)}
+.payment-card small{color:#087b45}.payment-card b{color:#087b45}
+.seller-id-box{background:#edf8ef;border-color:#9ac9a7;color:#087b45}
+.status-pill{background:#fff3d9;color:#98600a}
+.category-grid,.categories-section{display:none!important}
