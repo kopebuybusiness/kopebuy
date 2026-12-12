@@ -50,6 +50,39 @@ exports.handler = async event => {
     if (profileSnap.data().accountStatus==='suspended') return reply(403,{error:'This seller account is currently suspended. Contact KopeBuy support.'});
     if (profileSnap.data().sellerStatus==='rejected') return reply(403,{error:'Your seller application was rejected. Contact KopeBuy support before publishing or managing listings.'});
     const data=JSON.parse(event.body||'{}');
+    if (data.action === 'submit_promotion_payment') {
+      const promotionType = data.promotionType === 'boost' ? 'boost' : data.promotionType === 'advert' ? 'advert' : '';
+      const amount = promotionType === 'boost' ? 20000 : promotionType === 'advert' ? 5000 : 0;
+      const productId = text(data.productId, 150);
+      const transactionId = text(data.transactionId, 80).toUpperCase();
+      if (!promotionType || !/^[A-Za-z0-9_-]{1,150}$/.test(productId) || !transactionId) {
+        return reply(400, { error: 'Choose a promotion, product and enter the MTN transaction ID.' });
+      }
+      const productRef = db.collection('products').doc(productId);
+      const productSnap = await productRef.get();
+      if (!productSnap.exists || productSnap.data().sellerUid !== decoded.uid) {
+        return reply(404, { error: 'That product is not in your seller account.' });
+      }
+      const duplicate = await db.collection('sellerPayments').where('transactionId', '==', transactionId).limit(1).get();
+      if (!duplicate.empty) return reply(409, { error: 'That transaction ID has already been submitted.' });
+      const paymentRef = db.collection('sellerPayments').doc();
+      await paymentRef.set({
+        sellerUid: decoded.uid,
+        sellerName: text(profileSnap.data().businessName || profileSnap.data().name || decoded.name || 'Seller', 120),
+        sellerPhone: text(profileSnap.data().whatsappNumber || profileSnap.data().phone, 40),
+        productId,
+        productName: text(productSnap.data().name, 120),
+        promotionType,
+        amount,
+        transactionId,
+        status: 'payment_submitted',
+        submittedAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return reply(200, { success: true, paymentId: paymentRef.id, amount });
+    }
+
     if (data.action === 'publish_product') {
       const p = data.product || {};
       const name = text(p.name, 120);
@@ -62,8 +95,10 @@ exports.handler = async event => {
       const ref = db.collection('products').doc();
       await ref.set({
         id: ref.id, sellerUid: decoded.uid, name, price, category, description, imageUrl,
-        sellerName: text(profileSnap.data().name || decoded.name || 'KopeBuy seller', 120),
-        sellerPhone: text(profileSnap.data().phone, 40),
+        sellerName: text(profileSnap.data().businessName || profileSnap.data().name || decoded.name || 'KopeBuy seller', 120),
+        businessName: text(profileSnap.data().businessName || profileSnap.data().name || decoded.name || 'KopeBuy seller', 120),
+        sellerPhone: text(profileSnap.data().whatsappNumber || profileSnap.data().phone, 40),
+        whatsappNumber: text(profileSnap.data().whatsappNumber || profileSnap.data().phone, 40),
         district: text(profileSnap.data().district, 80),
         region: text(profileSnap.data().region, 40),
         status: 'published',
