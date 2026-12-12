@@ -4,13 +4,14 @@ This is the refreshed KopeBuy marketplace source package. It includes:
 - Responsive marketplace homepage and category browsing
 - Clear split-panel Log in / Sign up experience
 - Firebase email/password authentication, persistent sessions, logout and password reset
-- Seller registration form that collects seller identity, email, phone/WhatsApp, seller type, category, region, district, town and shop description
+- Seller registration form that collects seller identity, email, phone/WhatsApp, seller type, category, region, district, sub-county or refugee settlement, optional village/local area and shop description
 - Seller membership payment deferred until later; membership is UGX 54,000 for six months
 - Seller Studio and product creation before membership payment is submitted
 - Cloudinary product image upload (cloud brxkxr4g, unsigned preset ml_default)
 - Public product listings appear on the marketplace immediately after upload
 - Seller contact links (call and WhatsApp)
-- Owner review console at /admin.html
+- Owner review console at /admin.html with a dedicated premium dark dashboard theme
+- premium.css visual layer for the marketplace and admin pages, including lightweight background effects and reduced-motion support
 - Netlify Functions for admin review and KopeBuy Seller ID login lookup
 
 IMPORTANT
