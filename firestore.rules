@@ -15,11 +15,24 @@ service cloud.firestore {
         && request.resource.data.role in ['buyer','seller'];
       allow update: if own(uid)
         && request.resource.data.uid == resource.data.uid
-        && request.resource.data.role == resource.data.role
+        && (
+          request.resource.data.role == resource.data.role
+          || (resource.data.role == 'buyer'
+            && request.resource.data.role == 'seller'
+            && request.resource.data.sellerStatus == 'pending_payment'
+            && request.resource.data.status == 'active')
+        )
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name','email','phone','sellerApplicationId','sellerType','category',
-          'region','district','town','description','updatedAt'
-        ]);
+          'name','email','phone','role','sellerApplicationId','sellerType','category',
+          'region','district','town','description','updatedAt','status','sellerStatus'
+        ])
+        && (
+          request.resource.data.role != resource.data.role
+          || (
+            request.resource.data.status == resource.data.status
+            && request.resource.data.sellerStatus == resource.data.sellerStatus
+          )
+        );
       allow delete: if owner();
     }
 
