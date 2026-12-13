@@ -405,7 +405,6 @@ $('#modalBackdrop').onclick=e=>{if(e.target.id==='modalBackdrop')closeModal()};
 $('#clearFilters').onclick=()=>{$('#searchInput').value='';$('#categoryFilter').value='';$('#regionFilter').value='';$('#districtFilter').value='';$('#localityFilter').value='';$('#villageFilter').value='';refreshDistrictOptions();applyMarketplaceFilters()};
 $('#searchBtn').onclick=applyMarketplaceFilters;
 $('#searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')applyMarketplaceFilters()});
-bindMarketplaceLocationFilters();
 $('#year').textContent=new Date().getFullYear();
 renderCategories();
 refreshDistrictOptions();
