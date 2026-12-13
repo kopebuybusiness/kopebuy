@@ -385,6 +385,11 @@ $('#clearFilters').onclick=()=>{$('#searchInput').value='';$('#categoryFilter').
 $('#searchInput').addEventListener('input',applyMarketplaceFilters);
 $('#categoryFilter').addEventListener('change',applyMarketplaceFilters);
 $('#year').textContent=new Date().getFullYear();
+const searchBox=$('#searchInput');
+searchBox?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();applyMarketplaceFilters();$('#latestProducts')?.scrollIntoView({behavior:'smooth',block:'start'});}});
+['categoryFilter','regionFilter','districtFilter','localityFilter'].forEach(id=>$('#'+id)?.addEventListener('change',()=>{applyMarketplaceFilters();$('#latestProducts')?.scrollIntoView({behavior:'smooth',block:'start'});}));
+$('#villageFilter')?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();applyMarketplaceFilters();$('#latestProducts')?.scrollIntoView({behavior:'smooth',block:'start'});}});
+
 $('#showAllCategories')?.addEventListener('click',()=>{$('#categoryFilter').value='';applyMarketplaceFilters();$('#latestProducts')?.scrollIntoView({behavior:'smooth',block:'start'})});
 renderCategories();
 refreshDistrictOptions();
