@@ -51,6 +51,40 @@ exports.handler = async event => {
       }));
       return reply(200,{advertisements:ads});
     }
+    if (data.action === 'public_seller_storefront') {
+      const sellerUid = text(data.sellerUid, 128);
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(sellerUid)) return reply(400, { error: 'Invalid seller reference.' });
+      const sellerSnap = await db.collection('users').doc(sellerUid).get();
+      if (!sellerSnap.exists || sellerSnap.data().role !== 'seller') return reply(404, { error: 'Seller profile not found.' });
+      const s = sellerSnap.data();
+      const productSnap = await db.collection('products').where('sellerUid', '==', sellerUid).limit(200).get();
+      const products = productSnap.docs.map(d => {
+        const p = d.data() || {};
+        if (p.status !== 'published') return null;
+        return {
+          id: d.id, sellerUid, name: text(p.name, 120), price: Number(p.price || 0),
+          category: text(p.category, 80), description: text(p.description, 1500),
+          imageUrl: text(p.imageUrl, 1200), region: text(p.region, 40), district: text(p.district, 80),
+          subCounty: text(p.subCounty, 100), settlement: text(p.settlement, 100),
+          localAreaName: text(p.localAreaName, 120), village: text(p.village || p.town, 100),
+          businessName: text(p.businessName || s.businessName || s.name, 120),
+          whatsappNumber: text(p.whatsappNumber || p.sellerWhatsapp || s.whatsappNumber || s.phone, 40),
+          status: 'published'
+        };
+      }).filter(Boolean);
+      return reply(200, {
+        business: {
+          businessName: text(s.businessName || s.name, 120), name: text(s.name, 120),
+          description: text(s.description, 1200), sellerType: text(s.sellerType, 60),
+          category: text(s.category, 80), whatsappNumber: text(s.whatsappNumber || s.phone, 40),
+          phone: text(s.phone || s.whatsappNumber, 40), region: text(s.region, 40),
+          district: text(s.district, 80), subCounty: text(s.subCounty, 100),
+          settlement: text(s.settlement, 100), localAreaName: text(s.localAreaName, 120),
+          village: text(s.village || s.town, 100), town: text(s.town, 100)
+        },
+        products
+      });
+    }
     const authHeader=event.headers.authorization||event.headers.Authorization||'';
     const token=authHeader.replace(/^Bearer\s+/i,'');
     if (!token)
