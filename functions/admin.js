@@ -8,7 +8,7 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 const headers = {
-  'Access-Control-Allow-Origin': 'https://kopebuy.netlify.app',
+  'Access-Control-Allow-Origin': '*',
   'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
