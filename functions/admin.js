@@ -110,9 +110,14 @@ exports.handler = async event => {
       if(!expectedAmount||Number(payment.amount)!==expectedAmount)return reply(400,{error:'The payment request amount does not match the promotion price.'});
       const expiresAt=admin.firestore.Timestamp.fromDate(new Date(Date.now()+30*24*60*60*1000));
       if(payment.type==='boost'){
-        const productRef=db.collection('products').doc(String(payment.productId||'')),product=await productRef.get();
-        if(!product.exists||product.data().sellerUid!==payment.uid)return reply(409,{error:'The boosted product no longer belongs to this seller.'});
-        await productRef.set({isBoosted:true,boostedUntil:expiresAt,boostedByPayment:id}, {merge:true});
+        if(payment.productId){
+          const productRef=db.collection('products').doc(String(payment.productId)),product=await productRef.get();
+          if(!product.exists||product.data().sellerUid!==payment.uid)return reply(409,{error:'The boosted product no longer belongs to this seller.'});
+          await productRef.set({isBoosted:true,boostedUntil:expiresAt,boostedByPayment:id}, {merge:true});
+        } else {
+          // Approved boost payment becomes a one-use entitlement; seller chooses the product afterwards.
+          await ref.update({boostReady:true});
+        }
       } else if(payment.type==='advertisement'){
         const adRef=db.collection('advertisements').doc(id);
         await adRef.set({
