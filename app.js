@@ -10,6 +10,10 @@ function showToast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('s
 function openModal(html){$('#modalContent').innerHTML=html;$('#modalBackdrop').classList.remove('hidden');$('#accountMenu').classList.add('hidden')}
 function closeModal(){$('#modalBackdrop').classList.add('hidden')}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function timestampMillis(value){if(!value)return 0;if(typeof value.toMillis==='function')return value.toMillis();if(typeof value.toDate==='function')return value.toDate().getTime();if(value instanceof Date)return value.getTime();if(typeof value==='number')return value<1000000000000?value*1000:value;if(typeof value==='object'){const seconds=value.seconds??value._seconds;if(Number.isFinite(Number(seconds)))return Number(seconds)*1000;}const parsed=Date.parse(value);return Number.isFinite(parsed)?parsed:0;}
+function productBoosted(product,now=Date.now()){return timestampMillis(product?.boostedUntil)>now}
+function sortMarketplaceProducts(items){const now=Date.now();return items.sort((a,b)=>{const boostDiff=Number(productBoosted(b,now))-Number(productBoosted(a,now));if(boostDiff)return boostDiff;return timestampMillis(b.createdAt)-timestampMillis(a.createdAt);});}
+function setFeedStatus(message){const el=$('#feedStatus');if(el)el.textContent=message;}
 function authForm(mode='login'){const login=mode==='login';return `<div class="auth-shell"><div class="auth-art"><div class="auth-brand"><span class="brand-mark">K</span><b>KopeBuy</b></div><div class="auth-art-copy"><span>UGANDA'S MARKETPLACE</span><h2>${login?'Welcome back.':'Your next opportunity starts here.'}</h2><p>${login?'Sign in to manage your KopeBuy account, shop and seller studio.':'Create one account to discover products or start selling across Uganda.'}</p><div class="auth-perks"><span>✓ Secure account access</span><span>✓ Seller tools in one place</span><span>✓ Shop local across Uganda</span></div></div></div><div class="auth-panel"><div class="modal-kicker">YOUR KOPEBUY ACCOUNT</div><h2>${login?'Log in':'Create account'}</h2><p class="modal-sub">${login?'Use your email or your approved KopeBuy Seller ID.':'Register with your email address to get started.'}</p><div class="auth-tabs"><button type="button" class="${login?'active':''}" id="tabLogin">Log in</button><button type="button" class="${!login?'active':''}" id="tabRegister">Sign up</button></div><form id="authForm">${login?'':`<label>Full name<input name="name" required placeholder="Your full name" autocomplete="name"></label>`}<label>Email address or Seller ID<input name="email" type="text" autocomplete="username" required placeholder="${login?'Email or Kope-Rwa-XXXXX':'name@example.com'}"></label><label>Password<input name="password" type="password" minlength="6" autocomplete="${login?'current-password':'new-password'}" required placeholder="At least 6 characters"></label><button class="btn btn-primary full auth-submit" type="submit">${login?'Log in to KopeBuy':'Create my account'} <span>→</span></button></form><div class="form-switch">${login?`<button id="forgotBtn" class="text-btn">Forgot password?</button>`:`<span>By creating an account, you agree to use KopeBuy responsibly.</span>`}</div><div class="form-note">Buyers can browse and contact sellers without signing in. To sell, choose “Become a seller” and complete your seller profile.</div></div></div>`}
 function normaliseUgandaNumber(value){let n=String(value||'').replace(/[^0-9]/g,'');if(n.startsWith('0'))n='256'+n.slice(1);else if(!n.startsWith('256'))n='256'+n;return n;}
 function sellerForm(){return `<div class="modal-kicker">KOPEBUY SELLER REGISTRATION</div><h2>Set up your seller profile</h2><p class="modal-sub">Add your public business name and WhatsApp contact so customers can reach you directly.</p><form id="sellerForm" class="seller-registration-form"><label>Your full name<input name="name" required autocomplete="name" placeholder="Your full name"></label><label>Business / shop name<input name="businessName" required maxlength="120" placeholder="Name customers will see"></label><label>Email address<input name="email" type="email" required autocomplete="email" value="${esc(auth.currentUser?.email||'')}" placeholder="you@example.com" ${auth.currentUser?'readonly':''}></label><label>${auth.currentUser?'Account password (confirm)':'Create password'}<input name="password" type="password" minlength="6" ${auth.currentUser?'':'required'} autocomplete="new-password" placeholder="At least 6 characters"></label><label>WhatsApp number (Uganda)<div class="phone-prefix"><span>+256</span><input name="whatsappNumber" type="tel" inputmode="numeric" maxlength="10" placeholder="7XXXXXXXX" required></div><small>Enter the number after +256, for example 777798581.</small></label><label>Seller type<select name="sellerType"><option>Individual seller</option><option>Business</option></select></label><label>Main product / service category<select name="category">${categories.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label><label>Region<select name="region" id="sellerRegion" required><option value="">Choose region</option>${ugandaLocations.map(r=>`<option value="${esc(r.region)}">${esc(r.region)}</option>`).join('')}</select></label><label>District / City<select name="district" id="sellerDistrict" required disabled><option value="">Choose region first</option></select></label><label>Sub-county / Town Council / City Division / Refugee Settlement<select name="subCounty" id="sellerSubCounty" required disabled><option value="">Choose district first</option></select><small>Choose the local sub-county, town council, city division or refugee settlement where your business is based.</small></label><label>Village / Local area (optional)<input name="town" maxlength="100" placeholder="Type your village or local area"></label><label class="seller-wide">About your shop / what you sell<textarea name="description" rows="3" required placeholder="Briefly describe your products or services"></textarea></label><button class="btn btn-primary full seller-wide" type="submit">Complete seller registration →</button></form><div class="form-note"><b>No payment is required at this stage.</b> Your profile is saved first. Membership is UGX 54,000 for six months and can be paid later. After registration, you can start adding products.</div>`}
@@ -94,9 +98,9 @@ async function loadSellerProducts(){
    getDocs(query(collection(db,'products'),where('sellerUid','==',auth.currentUser.uid),limit(100))),
    businessRequest({action:'list_my_payments'})
   ]);
-  const now=Date.now(),availableBoost=(paymentsData.payments||[]).find(p=>p.type==='boost'&&p.status==='approved'&&!p.productId&&(!p.expiresAt||Date.parse(p.expiresAt)>now));
+  const now=Date.now(),availableBoost=(paymentsData.payments||[]).find(p=>p.type==='boost'&&p.status==='approved'&&!p.productId&&!p.boostActivatedAt&&timestampMillis(p.expiresAt)>now);
   if(!snap.size){box.textContent='No products yet. Use Add product to publish your first listing.';return}
-  box.innerHTML=snap.docs.map(d=>{const p=d.data(),boosted=p.boostedUntil?.toMillis?p.boostedUntil.toMillis()>now:new Date(p.boostedUntil||0).getTime()>now;return `<div class="desk-record"><div><b>${esc(p.name||'Untitled product')}</b><small>UGX ${Number(p.price||0).toLocaleString()} · ${esc(p.category||'')} · ${esc(p.status||'published')}${boosted?' · BOOSTED':''}</small></div><div class="admin-actions"><button class="btn btn-light" data-seller-edit="${esc(d.id)}">Edit</button>${availableBoost&&p.status==='published'&&!boosted?'<button class="btn btn-primary" data-seller-boost="'+esc(d.id)+'">Boost Product</button>':''}<button class="btn btn-light" data-seller-toggle="${esc(d.id)}" data-status="${p.status==='published'?'hidden':'published'}">${p.status==='published'?'Hide':'Publish'}</button><button class="btn btn-light" data-seller-delete="${esc(d.id)}">Remove</button></div></div>`}).join('');
+  box.innerHTML=snap.docs.map(d=>{const p=d.data(),boosted=productBoosted(p,now);return `<div class="desk-record"><div><b>${esc(p.name||'Untitled product')}</b><small>UGX ${Number(p.price||0).toLocaleString()} · ${esc(p.category||'')} · ${esc(p.status||'published')}${boosted?' · BOOSTED':''}</small></div><div class="admin-actions"><button class="btn btn-light" data-seller-edit="${esc(d.id)}">Edit</button>${availableBoost&&p.status==='published'&&!boosted?'<button class="btn btn-primary" data-seller-boost="'+esc(d.id)+'">Boost Product</button>':''}<button class="btn btn-light" data-seller-toggle="${esc(d.id)}" data-status="${p.status==='published'?'hidden':'published'}">${p.status==='published'?'Hide':'Publish'}</button><button class="btn btn-light" data-seller-delete="${esc(d.id)}">Remove</button></div></div>`}).join('');
   box.querySelectorAll('[data-seller-edit]').forEach(b=>b.onclick=()=>editOwnProduct(b.dataset.sellerEdit));
   box.querySelectorAll('[data-seller-boost]').forEach(b=>b.onclick=async()=>{if(!confirm('Use your approved boost payment to promote this product for the remaining boost period?'))return;try{await businessRequest({action:'activate_approved_boost',productId:b.dataset.sellerBoost});showToast('Your product is now boosted.');await loadSellerProducts();loadProducts()}catch(e){showToast(friendlyError(e))}});
   box.querySelectorAll('[data-seller-toggle]').forEach(b=>b.onclick=async()=>{try{await businessRequest({action:'set_product_status',productId:b.dataset.sellerToggle,status:b.dataset.status});await loadSellerProducts();await loadProducts();loadAdvertisements();showToast('Listing status updated.')}catch(e){showToast(friendlyError(e))}});
@@ -238,26 +242,14 @@ function whatsappHref(product){
  return 'https://wa.me/'+number+'?text='+encodeURIComponent(message);
 }
 function renderProductCards(items){
- const grid=$('#productGrid'),section=$('#latestProducts');
- if(!grid||!section)return;
- if(!items.length){grid.innerHTML='<div class="empty-state"><span class="empty-icon">⌕</span><h3>No matching listings found</h3><p>Try another category or location.</p></div>';section.hidden=false;return}
- section.hidden=false;
+ const grid=$('#productGrid'),section=$('#latestProducts');if(!grid||!section)return;section.hidden=false;
+ if(!items.length){grid.innerHTML='<div class="empty-state"><span class="empty-icon">⌕</span><h3>No published listings yet</h3><p>New products published by KopeBuy sellers will appear here automatically. Clear a filter to see listings from all Uganda.</p><button class="btn btn-light" type="button" id="emptyClearFilters">Clear filters</button></div>';$('#emptyClearFilters')?.addEventListener('click',()=>$('#clearFilters')?.click());setFeedStatus('0 PUBLIC LISTINGS');return;}
+ setFeedStatus(items.length.toLocaleString()+' PUBLIC LISTING'+(items.length===1?'':'S'));
  grid.innerHTML=items.map(p=>{
-  const id=esc(p.id||'');
-  const number=normaliseUgandaNumber(p.whatsappNumber||p.sellerWhatsapp||p.sellerPhone||p.phone||'');
-  const validPhone=/^256[0-9]{9}$/.test(number);
-  const wa=whatsappHref(p);
-  const boosted=p.boostedUntil&&p.boostedUntil.toMillis&&p.boostedUntil.toMillis()>Date.now();
-  const locality=p.village||p.town||p.localAreaName||p.settlement||p.subCounty||'';
-  const place=[locality,p.district,p.region].filter((v,i,a)=>v&&a.indexOf(v)===i).join(', ')||'Uganda';
+  const id=esc(p.id||''),number=normaliseUgandaNumber(p.whatsappNumber||p.sellerWhatsapp||p.sellerPhone||p.phone||''),validPhone=/^256[0-9]{9}$/.test(number),wa=whatsappHref(p),boosted=productBoosted(p);
+  const locality=p.village||p.town||p.localAreaName||p.settlement||p.subCounty||'',place=[locality,p.district,p.region].filter((v,i,a)=>v&&a.indexOf(v)===i).join(', ')||'Uganda';
   const image=p.imageUrl?'<img loading="lazy" src="'+esc(p.imageUrl)+'" alt="'+esc(p.name)+'">':'<span>✦</span>';
-  return '<article class="product-card">'+
-   '<button class="product-image product-open-image" type="button" data-product-details="'+id+'" aria-label="View '+esc(p.name)+'">'+image+(boosted?'<span class="boosted-badge">✦ BOOSTED</span>':'')+'</button>'+
-   '<div class="product-info"><small>'+esc(p.category||'Marketplace')+' · '+esc(place)+'</small>'+
-   '<button class="product-title-link" type="button" data-product-details="'+id+'">'+esc(p.name)+'</button>'+
-   '<b>UGX '+Number(p.price||0).toLocaleString()+'</b><p>'+esc((p.description||'').slice(0,100))+'</p>'+
-   '<button class="product-details-btn" type="button" data-product-details="'+id+'">View details & seller’s other listings →</button>'+
-   '<div class="product-contact">'+(validPhone?'<a class="phone-link" href="tel:+'+number+'">Call seller</a><a class="whatsapp-link" target="_blank" rel="noopener noreferrer" href="'+esc(wa)+'">WhatsApp seller</a>':'<span>Seller has not added a valid contact number</span>')+'</div></div></article>';
+  return '<article class="product-card'+(boosted?' product-card-boosted':'')+'"><button class="product-image product-open-image" type="button" data-product-details="'+id+'" aria-label="View '+esc(p.name)+'">'+image+(boosted?'<span class="boosted-badge">✦ BOOSTED · TOP PICK</span>':'')+'</button><div class="product-info"><small>'+esc(p.category||'Marketplace')+' · '+esc(place)+'</small><button class="product-title-link" type="button" data-product-details="'+id+'">'+esc(p.name)+'</button><b>UGX '+Number(p.price||0).toLocaleString()+'</b><p>'+esc((p.description||'').slice(0,100))+'</p><button class="product-details-btn" type="button" data-product-details="'+id+'">View details & seller’s other listings →</button><div class="product-contact">'+(validPhone?'<a class="phone-link" href="tel:+'+number+'">Call seller</a><a class="whatsapp-link" target="_blank" rel="noopener noreferrer" href="'+esc(wa)+'">WhatsApp seller</a>':'<span>Seller contact not available</span>')+'</div></div></article>';
  }).join('');
  grid.querySelectorAll('[data-product-details]').forEach(button=>button.addEventListener('click',()=>openProductDetails(button.dataset.productDetails)));
 }
@@ -321,18 +313,8 @@ function bindMarketplaceLocationFilters(){
 function applyMarketplaceFilters(){
  const term=($('#searchInput').value||'').trim().toLowerCase(),category=$('#categoryFilter').value,region=$('#regionFilter').value,district=$('#districtFilter').value,locality=($('#localityFilter').value||'').toLowerCase(),village=($('#villageFilter').value||'').trim().toLowerCase();
  const knownCategories=categories.filter(c=>c!=='Other');
- const found=marketplaceProducts.filter(p=>{
-  const hay=[p.name,p.description,p.category,p.sellerName,p.businessName,p.subCounty,p.settlement,p.localAreaName,p.village,p.town,p.district,p.region].join(' ').toLowerCase();
-  const categoryMatch=!category||(category==='Other'?(p.category==='Other'||!knownCategories.includes(p.category)):p.category===category);
-  const localOptions=[p.subCounty,p.settlement,p.localAreaName].filter(Boolean).map(v=>String(v).toLowerCase());
-  const villageValue=[p.village,p.town].filter(Boolean).join(' ').toLowerCase();
-  return (!term||hay.includes(term))&&categoryMatch&&(!region||p.region===region)&&(!district||p.district===district)&&(!locality||localOptions.includes(locality))&&(!village||villageValue.includes(village));
- }).sort((a,b)=>{
-  const now=Date.now(), av=a.boostedUntil?.toMillis?a.boostedUntil.toMillis():new Date(a.boostedUntil||0).getTime(), bv=b.boostedUntil?.toMillis?b.boostedUntil.toMillis():new Date(b.boostedUntil||0).getTime();
-  const boostDiff=Number(bv>now)-Number(av>now);if(boostDiff)return boostDiff;
-  const at=a.createdAt?.toMillis?a.createdAt.toMillis():0,bt=b.createdAt?.toMillis?b.createdAt.toMillis():0;return bt-at;
- });
- renderProductCards(found);
+ const found=marketplaceProducts.filter(p=>{const hay=[p.name,p.description,p.category,p.sellerName,p.businessName,p.subCounty,p.settlement,p.localAreaName,p.village,p.town,p.district,p.region].join(' ').toLowerCase();const categoryMatch=!category||(category==='Other'?(p.category==='Other'||!knownCategories.includes(p.category)):p.category===category);const localOptions=[p.subCounty,p.settlement,p.localAreaName].filter(Boolean).map(v=>String(v).toLowerCase());const villageValue=[p.village,p.town].filter(Boolean).join(' ').toLowerCase();return (!term||hay.includes(term))&&categoryMatch&&(!region||p.region===region)&&(!district||p.district===district)&&(!locality||localOptions.includes(locality))&&(!village||villageValue.includes(village));});
+ renderProductCards(sortMarketplaceProducts(found));syncCategoryTiles();
 }
 async function loadAdvertisements(){
  const section=$('#sponsoredSection'),grid=$('#advertisementGrid');if(!section||!grid)return;
@@ -349,33 +331,12 @@ async function loadAdvertisements(){
   section.hidden=false;
  }catch(e){section.hidden=true;console.warn('Sponsored listings unavailable',e)}
 }
-function loadProducts(){
- if(unsubscribeMarketplaceProducts){unsubscribeMarketplaceProducts();unsubscribeMarketplaceProducts=null}
- try{
-  // Only published listings are requested, so visitors do not need an account and hidden listings stay private.
-  // Keep this query unbounded for now so a new randomly-ID'd product is never missed by a first-100 limit.
-  const q=query(collection(db,'products'),where('status','==','published'));
-  unsubscribeMarketplaceProducts=onSnapshot(q,snap=>{
-   marketplaceProducts=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>{
-    const now=Date.now();
-    const av=a.boostedUntil?.toMillis?a.boostedUntil.toMillis():0;
-    const bv=b.boostedUntil?.toMillis?b.boostedUntil.toMillis():0;
-    const boostDiff=Number(bv>now)-Number(av>now);
-    if(boostDiff)return boostDiff;
-    const at=a.createdAt?.toMillis?a.createdAt.toMillis():0;
-    const bt=b.createdAt?.toMillis?b.createdAt.toMillis():0;
-    return bt-at;
-   });
-   applyMarketplaceFilters();
-  },error=>{
-   console.warn('Live public product feed unavailable',error);
-  });
- }catch(e){console.warn('Products unavailable until Firestore is configured',e)}
-}
-function renderCategories(){
- const select=$('#categoryFilter');
- select.innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
-}
+let marketplaceFallbackTimer=null;
+async function fetchPublicProducts(){const response=await fetch('/.netlify/functions/business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list_public_products'})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Could not load public product listings.');return Array.isArray(data.products)?data.products:[];}
+async function refreshPublicProductsFallback(){try{const products=await fetchPublicProducts();marketplaceProducts=sortMarketplaceProducts(products);applyMarketplaceFilters();setFeedStatus(marketplaceProducts.length.toLocaleString()+' PUBLIC LISTING'+(marketplaceProducts.length===1?'':'S')+' · SYNCED');}catch(error){console.warn('Public product fallback unavailable',error);setFeedStatus('LISTINGS TEMPORARILY UNAVAILABLE · RETRYING');}}
+function loadProducts(){if(unsubscribeMarketplaceProducts){unsubscribeMarketplaceProducts();unsubscribeMarketplaceProducts=null;}if(marketplaceFallbackTimer){clearInterval(marketplaceFallbackTimer);marketplaceFallbackTimer=null;}setFeedStatus('LOADING PUBLIC LISTINGS…');const grid=$('#productGrid');if(grid)grid.innerHTML='<div class="feed-loading"><span class="live-dot"></span><b>Loading products from sellers across Uganda…</b><small>Everyone can browse published listings without an account.</small></div>';try{const q=query(collection(db,'products'),where('status','==','published'));unsubscribeMarketplaceProducts=onSnapshot(q,snap=>{marketplaceProducts=sortMarketplaceProducts(snap.docs.map(d=>({...d.data(),id:d.id})));applyMarketplaceFilters();if(snap.empty)refreshPublicProductsFallback();},error=>{console.warn('Realtime public product feed unavailable; switching to server feed',error);refreshPublicProductsFallback();marketplaceFallbackTimer=setInterval(refreshPublicProductsFallback,20000);});}catch(error){console.warn('Realtime product feed could not start; using server feed',error);refreshPublicProductsFallback();marketplaceFallbackTimer=setInterval(refreshPublicProductsFallback,20000);}}
+function renderCategories(){const select=$('#categoryFilter');select.innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');const box=$('#categoryTiles');if(box)box.innerHTML=categories.map((name,index)=>`<button class="category-tile category-tone-${index%6}" type="button" data-category="${esc(name)}" aria-pressed="false"><span class="category-tile-icon">${icons[index]||'✦'}</span><span>${esc(name)}</span><b>↗</b></button>`).join('');box?.querySelectorAll('[data-category]').forEach(button=>button.addEventListener('click',()=>{$('#categoryFilter').value=button.dataset.category;applyMarketplaceFilters();$('#latestProducts')?.scrollIntoView({behavior:'smooth',block:'start'});}));syncCategoryTiles();}
+function syncCategoryTiles(){const selected=$('#categoryFilter')?.value||'';$('#categoryTiles')?.querySelectorAll('[data-category]').forEach(button=>{const active=button.dataset.category===selected;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});}
 async function isOwner(user){
  if(!user)return false;
  try{
@@ -424,6 +385,7 @@ $('#clearFilters').onclick=()=>{$('#searchInput').value='';$('#categoryFilter').
 $('#searchInput').addEventListener('input',applyMarketplaceFilters);
 $('#categoryFilter').addEventListener('change',applyMarketplaceFilters);
 $('#year').textContent=new Date().getFullYear();
+$('#showAllCategories')?.addEventListener('click',()=>{$('#categoryFilter').value='';applyMarketplaceFilters();$('#latestProducts')?.scrollIntoView({behavior:'smooth',block:'start'})});
 renderCategories();
 refreshDistrictOptions();
 bindMarketplaceLocationFilters();
