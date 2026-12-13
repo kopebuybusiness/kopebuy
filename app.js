@@ -52,20 +52,14 @@ async function openAccount(){
 }
 async function openPromotionPayment(type){
  const isBoost=type==='boost';
- let products=[];
- if(isBoost){
-  const snap=await getDocs(query(collection(db,'products'),where('sellerUid','==',auth.currentUser.uid),limit(100)));
-  products=snap.docs.map(d=>({id:d.id,...d.data()}));
-  if(!products.length)return showToast('Publish a product first before requesting a boost.');
- }
- const options=isBoost?'<label>Select the product you want to boost<select name="productId" required><option value="">Choose one of your published products</option>'+products.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name||'Product')+' · '+esc(p.category||'Marketplace')+' · UGX '+Number(p.price||0).toLocaleString()+'</option>').join('')+'</select></label>':'<label>Advert headline<input name="headline" maxlength="120" required placeholder="What should customers notice?"></label><label>Advert description<textarea name="description" maxlength="300" rows="3" required placeholder="Describe your business or offer"></textarea></label><label>Website / advert link (optional)<input name="link" type="url" maxlength="500" placeholder="https://..."></label>';
+ const options=isBoost?'<div class="form-note">After the owner approves your UGX 20,000 payment, a <b>Boost Product</b> button will appear beside your listings. Choose which product to promote then.</div>':'<label>Advert headline<input name="headline" maxlength="120" required placeholder="What should customers notice?"></label><label>Advert description<textarea name="description" maxlength="300" rows="3" required placeholder="Describe your business or offer"></textarea></label><label>Website / advert link (optional)<input name="link" type="url" maxlength="500" placeholder="https://..."></label>';
  const amount=isBoost?20000:5000,title=isBoost?'Product boost':'Marketplace advertisement';
- openModal('<div class="modal-kicker">KOPEBUY PROMOTIONS</div><h2>'+title+'</h2><p class="modal-sub">'+(isBoost?'Choose one of your published products. The selected listing gets extra visibility for 30 days after payment approval.':'Submit your business advert for a 30-day placement on the KopeBuy homepage.')+'</p><div class="payment-card"><small>'+title.toUpperCase()+' · 30 DAYS</small><strong>UGX '+amount.toLocaleString()+'</strong><span>MTN MoMo Pay merchant code</span><b>79073383</b></div><form id="promotionPaymentForm">'+options+'<label>MTN transaction ID<input name="transactionId" maxlength="80" required placeholder="Enter the transaction ID from your receipt"></label><button class="btn btn-primary full" type="submit">Submit payment for approval</button></form><p class="form-note">KopeBuy admin will check your payment in the merchant records. Your promotion starts only after approval.</p>');
+ openModal('<div class="modal-kicker">KOPEBUY PROMOTIONS</div><h2>'+title+'</h2><p class="modal-sub">'+(isBoost?'Pay once to unlock one product boost for 30 days. After approval, choose the exact listing to promote from your Seller Studio.':'Submit your business advert for a 30-day placement on the KopeBuy homepage.')+'</p><div class="payment-card"><small>'+title.toUpperCase()+' · 30 DAYS</small><strong>UGX '+amount.toLocaleString()+'</strong><span>MTN MoMo Pay merchant code</span><b>79073383</b></div><form id="promotionPaymentForm">'+options+'<label>MTN transaction ID<input name="transactionId" maxlength="80" required placeholder="Enter the transaction ID from your receipt"></label><button class="btn btn-primary full" type="submit">Submit payment for approval</button></form><p class="form-note">KopeBuy admin will check your payment in the merchant records. Your promotion starts only after approval.</p>');
  $('#promotionPaymentForm').onsubmit=async e=>{
   e.preventDefault();const f=new FormData(e.target),payload={action:'create_promotion_request',type,transactionId:String(f.get('transactionId')||'').trim()};
-  if(isBoost)payload.productId=f.get('productId');else{payload.headline=f.get('headline');payload.description=f.get('description');payload.link=f.get('link')}
+  if(!isBoost){payload.headline=f.get('headline');payload.description=f.get('description');payload.link=f.get('link')}
   const button=e.target.querySelector('button[type=submit]');button.disabled=true;button.textContent='Submitting…';
-  try{await businessRequest(payload);openModal('<div class="modal-kicker">PAYMENT RECEIVED</div><h2>Waiting for owner approval</h2><p class="modal-sub">Your '+title.toLowerCase()+' payment reference has been submitted. The promotion will activate after KopeBuy verifies the MTN transaction.</p><button class="btn btn-primary full" id="promotionDone">Done</button>');$('#promotionDone').onclick=()=>{openSellerDashboardFromCurrent()};}
+  try{await businessRequest(payload);openModal('<div class="modal-kicker">PAYMENT RECEIVED</div><h2>Waiting for owner approval</h2><p class="modal-sub">Your '+title.toLowerCase()+' payment reference has been submitted. '+(isBoost?'After approval, choose a product using its Boost Product button.':'Your advert will activate after KopeBuy verifies the MTN transaction.')+'</p><button class="btn btn-primary full" id="promotionDone">Done</button>');$('#promotionDone').onclick=()=>{openSellerDashboardFromCurrent()};}
   catch(err){showToast(err.message||'Could not submit payment.');button.disabled=false;button.textContent='Submit payment for approval'}
  };
 }
@@ -96,12 +90,16 @@ async function openSellerDashboard(profile){
 async function loadSellerProducts(){
  const box=$('#sellerProducts');if(!box||!auth.currentUser)return;
  try{
-  const snap=await getDocs(query(collection(db,'products'),where('sellerUid','==',auth.currentUser.uid),limit(100)));
+  const [snap,paymentsData]=await Promise.all([
+   getDocs(query(collection(db,'products'),where('sellerUid','==',auth.currentUser.uid),limit(100))),
+   businessRequest({action:'list_my_payments'})
+  ]);
+  const now=Date.now(),availableBoost=(paymentsData.payments||[]).find(p=>p.type==='boost'&&p.status==='approved'&&!p.productId&&(!p.expiresAt||Date.parse(p.expiresAt)>now));
   if(!snap.size){box.textContent='No products yet. Use Add product to publish your first listing.';return}
-  box.innerHTML=snap.docs.map(d=>{const p=d.data();return `<div class="desk-record"><div><b>${esc(p.name||'Untitled product')}</b><small>UGX ${Number(p.price||0).toLocaleString()} · ${esc(p.category||'')} · ${esc(p.status||'published')}</small></div><div class="admin-actions"><button class="btn btn-light" data-seller-edit="${esc(d.id)}">Edit</button><button class="btn btn-light" data-seller-toggle="${esc(d.id)}" data-status="${p.status==='published'?'hidden':'published'}">${p.status==='published'?'Hide':'Publish'}</button><button class="btn btn-light" data-seller-delete="${esc(d.id)}">Remove</button></div></div>`}).join('');
+  box.innerHTML=snap.docs.map(d=>{const p=d.data(),boosted=p.boostedUntil?.toMillis?p.boostedUntil.toMillis()>now:new Date(p.boostedUntil||0).getTime()>now;return `<div class="desk-record"><div><b>${esc(p.name||'Untitled product')}</b><small>UGX ${Number(p.price||0).toLocaleString()} · ${esc(p.category||'')} · ${esc(p.status||'published')}${boosted?' · BOOSTED':''}</small></div><div class="admin-actions"><button class="btn btn-light" data-seller-edit="${esc(d.id)}">Edit</button>${availableBoost&&p.status==='published'&&!boosted?'<button class="btn btn-primary" data-seller-boost="'+esc(d.id)+'">Boost Product</button>':''}<button class="btn btn-light" data-seller-toggle="${esc(d.id)}" data-status="${p.status==='published'?'hidden':'published'}">${p.status==='published'?'Hide':'Publish'}</button><button class="btn btn-light" data-seller-delete="${esc(d.id)}">Remove</button></div></div>`}).join('');
   box.querySelectorAll('[data-seller-edit]').forEach(b=>b.onclick=()=>editOwnProduct(b.dataset.sellerEdit));
-  box.querySelectorAll('[data-seller-toggle]').forEach(b=>b.onclick=async()=>{try{await businessRequest({action:'set_product_status',productId:b.dataset.sellerToggle,status:b.dataset.status});await loadSellerProducts();await loadProducts();
-loadAdvertisements();showToast('Listing status updated.')}catch(e){showToast(friendlyError(e))}});
+  box.querySelectorAll('[data-seller-boost]').forEach(b=>b.onclick=async()=>{if(!confirm('Use your approved boost payment to promote this product for the remaining boost period?'))return;try{await businessRequest({action:'activate_approved_boost',productId:b.dataset.sellerBoost});showToast('Your product is now boosted.');await loadSellerProducts();loadProducts()}catch(e){showToast(friendlyError(e))}});
+  box.querySelectorAll('[data-seller-toggle]').forEach(b=>b.onclick=async()=>{try{await businessRequest({action:'set_product_status',productId:b.dataset.sellerToggle,status:b.dataset.status});await loadSellerProducts();await loadProducts();loadAdvertisements();showToast('Listing status updated.')}catch(e){showToast(friendlyError(e))}});
   box.querySelectorAll('[data-seller-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Remove this product listing?'))return;try{await businessRequest({action:'delete_product',productId:b.dataset.sellerDelete});await loadSellerProducts();await loadProducts();showToast('Product removed.')}catch(e){showToast(friendlyError(e))}});
  }catch(e){box.textContent='Could not load your products: '+friendlyError(e)}
 }
@@ -329,6 +327,10 @@ function applyMarketplaceFilters(){
   const localOptions=[p.subCounty,p.settlement,p.localAreaName].filter(Boolean).map(v=>String(v).toLowerCase());
   const villageValue=[p.village,p.town].filter(Boolean).join(' ').toLowerCase();
   return (!term||hay.includes(term))&&categoryMatch&&(!region||p.region===region)&&(!district||p.district===district)&&(!locality||localOptions.includes(locality))&&(!village||villageValue.includes(village));
+ }).sort((a,b)=>{
+  const now=Date.now(), av=a.boostedUntil?.toMillis?a.boostedUntil.toMillis():new Date(a.boostedUntil||0).getTime(), bv=b.boostedUntil?.toMillis?b.boostedUntil.toMillis():new Date(b.boostedUntil||0).getTime();
+  const boostDiff=Number(bv>now)-Number(av>now);if(boostDiff)return boostDiff;
+  const at=a.createdAt?.toMillis?a.createdAt.toMillis():0,bt=b.createdAt?.toMillis?b.createdAt.toMillis():0;return bt-at;
  });
  renderProductCards(found);
 }
@@ -419,8 +421,8 @@ $('#sellerApplyBtn').onclick=e=>{if(!auth.currentUser||!$('#sellerApplyBtn').tex
 $('#modalClose').onclick=closeModal;
 $('#modalBackdrop').onclick=e=>{if(e.target.id==='modalBackdrop')closeModal()};
 $('#clearFilters').onclick=()=>{$('#searchInput').value='';$('#categoryFilter').value='';$('#regionFilter').value='';$('#districtFilter').value='';$('#localityFilter').value='';$('#villageFilter').value='';refreshDistrictOptions();applyMarketplaceFilters()};
-$('#searchBtn').onclick=applyMarketplaceFilters;
-$('#searchInput').addEventListener('keydown',e=>{if(e.key==='Enter')applyMarketplaceFilters()});
+$('#searchInput').addEventListener('input',applyMarketplaceFilters);
+$('#categoryFilter').addEventListener('change',applyMarketplaceFilters);
 $('#year').textContent=new Date().getFullYear();
 renderCategories();
 refreshDistrictOptions();

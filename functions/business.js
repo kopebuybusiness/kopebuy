@@ -94,6 +94,21 @@ exports.handler = async event => {
     if (!profileSnap.exists || profileSnap.data().role!=='seller') return reply(403,{error:'Seller account access required.'});
     if (profileSnap.data().accountStatus==='suspended') return reply(403,{error:'This seller account is currently suspended. Contact KopeBuy support.'});
     if (profileSnap.data().sellerStatus==='rejected') return reply(403,{error:'Your seller application was rejected. Contact KopeBuy support before publishing or managing listings.'});
+    if (data.action === 'activate_approved_boost') {
+      const productId=text(data.productId,150);
+      if(!/^[A-Za-z0-9_-]{1,150}$/.test(productId))return reply(400,{error:'Choose a valid product to boost.'});
+      const productRef=db.collection('products').doc(productId),product=await productRef.get();
+      if(!product.exists||product.data().sellerUid!==decoded.uid)return reply(404,{error:'That product was not found in your listings.'});
+      if(product.data().status!=='published')return reply(400,{error:'Publish this product before boosting it.'});
+      const payments=await db.collection('sellerPayments').where('uid','==',decoded.uid).limit(100).get();
+      const now=Date.now();
+      const entitlement=payments.docs.find(d=>{const p=d.data()||{};return p.type==='boost'&&p.status==='approved'&&!p.productId&&p.expiresAt&&typeof p.expiresAt.toMillis==='function'&&p.expiresAt.toMillis()>now;});
+      if(!entitlement)return reply(403,{error:'No approved unused boost payment is available. Submit the UGX 20,000 boost payment and wait for owner approval.'});
+      const expiresAt=entitlement.data().expiresAt;
+      await productRef.set({isBoosted:true,boostedUntil:expiresAt,boostedByPayment:entitlement.id,boostedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
+      await entitlement.ref.update({productId,boostActivatedAt:admin.firestore.FieldValue.serverTimestamp()});
+      return reply(200,{success:true,boostedUntil:stamp(expiresAt)});
+    }
     if (data.action === 'create_promotion_request') {
       const type = data.type;
       if (!['boost','advertisement'].includes(type)) return reply(400,{error:'Choose a valid promotion type.'});
@@ -103,9 +118,9 @@ exports.handler = async event => {
       const duplicate = await db.collection('sellerPayments').where('transactionId','==',transactionId).limit(1).get();
       if (!duplicate.empty) return reply(409,{error:'This transaction ID has already been submitted.'});
       let productId='';
-      if (type==='boost') {
+      if (type==='boost' && data.productId) {
         productId=text(data.productId,150);
-        if (!/^[A-Za-z0-9_-]{1,150}$/.test(productId)) return reply(400,{error:'Choose a product to boost.'});
+        if (!/^[A-Za-z0-9_-]{1,150}$/.test(productId)) return reply(400,{error:'Invalid product selection.'});
         const product=await db.collection('products').doc(productId).get();
         if (!product.exists || product.data().sellerUid!==decoded.uid) return reply(404,{error:'That product was not found in your listings.'});
       }
@@ -123,7 +138,7 @@ exports.handler = async event => {
     }
     if (data.action === 'list_my_payments') {
       const snap=await db.collection('sellerPayments').where('uid','==',decoded.uid).limit(100).get();
-      return reply(200,{payments:snap.docs.map(d=>({id:d.id,...d.data(),createdAt:stamp(d.data().createdAt)})).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))});
+      return reply(200,{payments:snap.docs.map(d=>({id:d.id,...d.data(),createdAt:stamp(d.data().createdAt),expiresAt:stamp(d.data().expiresAt),boostActivatedAt:stamp(d.data().boostActivatedAt)})).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))});
     }
     if (data.action === 'publish_product') {
       const p = data.product || {};
