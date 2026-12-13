@@ -6,7 +6,7 @@ if (!admin.apps.length) {
 }
 const db = admin.firestore();
 const headers = {
-  'Access-Control-Allow-Origin': 'https://kopebuy.netlify.app',
+  'Access-Control-Allow-Origin': '*',
   'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -50,6 +50,35 @@ exports.handler = async event => {
         link:text(a.link,500), whatsapp:text(a.whatsapp,40), district:text(a.district,80), region:text(a.region,40), subCounty:text(a.subCounty,100), settlement:text(a.settlement,100), localAreaName:text(a.localAreaName,120)
       }));
       return reply(200,{advertisements:ads});
+    }
+    if (data.action === 'list_public_products') {
+      const snap = await db.collection('products').where('status', '==', 'published').limit(500).get();
+      const now = Date.now();
+      const products = snap.docs.map(d => {
+        const p = d.data() || {};
+        return {
+          id: d.id, sellerUid: text(p.sellerUid, 128), name: text(p.name, 120),
+          price: Number(p.price || 0), category: text(p.category, 80),
+          description: text(p.description, 1500), imageUrl: text(p.imageUrl, 1200),
+          sellerName: text(p.sellerName || p.businessName, 120),
+          businessName: text(p.businessName || p.sellerName, 120),
+          sellerPhone: text(p.sellerPhone || p.phone, 40),
+          sellerWhatsapp: text(p.sellerWhatsapp, 40),
+          whatsappNumber: text(p.whatsappNumber || p.sellerWhatsapp || p.sellerPhone || p.phone, 40),
+          region: text(p.region, 40), district: text(p.district, 80),
+          subCounty: text(p.subCounty, 100), settlement: text(p.settlement, 100),
+          localAreaName: text(p.localAreaName, 120), areaType: text(p.areaType, 30),
+          village: text(p.village || p.town, 100), town: text(p.town, 100),
+          status: 'published', isBoosted: Boolean(p.isBoosted),
+          boostedUntil: stamp(p.boostedUntil), createdAt: stamp(p.createdAt), updatedAt: stamp(p.updatedAt)
+        };
+      }).sort((a,b)=>{
+        const aBoost=Date.parse(a.boostedUntil||'')||0,bBoost=Date.parse(b.boostedUntil||'')||0;
+        const boostDiff=Number(bBoost>now)-Number(aBoost>now);
+        if(boostDiff)return boostDiff;
+        return (Date.parse(b.createdAt||'')||0)-(Date.parse(a.createdAt||'')||0);
+      });
+      return reply(200,{products,count:products.length,updatedAt:new Date().toISOString()});
     }
     if (data.action === 'public_seller_storefront') {
       const sellerUid = text(data.sellerUid, 128);
@@ -100,13 +129,25 @@ exports.handler = async event => {
       const productRef=db.collection('products').doc(productId),product=await productRef.get();
       if(!product.exists||product.data().sellerUid!==decoded.uid)return reply(404,{error:'That product was not found in your listings.'});
       if(product.data().status!=='published')return reply(400,{error:'Publish this product before boosting it.'});
+      const currentExpiry=product.data().boostedUntil;
+      if(currentExpiry&&typeof currentExpiry.toMillis==='function'&&currentExpiry.toMillis()>Date.now())return reply(409,{error:'This product is already boosted.'});
       const payments=await db.collection('sellerPayments').where('uid','==',decoded.uid).limit(100).get();
       const now=Date.now();
-      const entitlement=payments.docs.find(d=>{const p=d.data()||{};return p.type==='boost'&&p.status==='approved'&&!p.productId&&p.expiresAt&&typeof p.expiresAt.toMillis==='function'&&p.expiresAt.toMillis()>now;});
+      const entitlement=payments.docs.find(d=>{const p=d.data()||{};return p.type==='boost'&&p.status==='approved'&&!p.productId&&!p.boostActivatedAt&&p.expiresAt&&typeof p.expiresAt.toMillis==='function'&&p.expiresAt.toMillis()>now;});
       if(!entitlement)return reply(403,{error:'No approved unused boost payment is available. Submit the UGX 20,000 boost payment and wait for owner approval.'});
-      const expiresAt=entitlement.data().expiresAt;
-      await productRef.set({isBoosted:true,boostedUntil:expiresAt,boostedByPayment:entitlement.id,boostedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
-      await entitlement.ref.update({productId,boostActivatedAt:admin.firestore.FieldValue.serverTimestamp()});
+      let expiresAt=null;
+      await db.runTransaction(async tx=>{
+        const freshProduct=await tx.get(productRef),freshPayment=await tx.get(entitlement.ref);
+        if(!freshProduct.exists||freshProduct.data().sellerUid!==decoded.uid||freshProduct.data().status!=='published')throw new Error('This product is no longer available to boost.');
+        if(!freshPayment.exists)throw new Error('Approved boost payment was not found.');
+        const payment=freshPayment.data();
+        if(payment.type!=='boost'||payment.status!=='approved'||payment.productId||payment.boostActivatedAt||!payment.expiresAt||payment.expiresAt.toMillis()<=Date.now())throw new Error('This approved boost payment has already been used or expired.');
+        const active=freshProduct.data().boostedUntil;
+        if(active&&typeof active.toMillis==='function'&&active.toMillis()>Date.now())throw new Error('This product is already boosted.');
+        expiresAt=payment.expiresAt;
+        tx.set(productRef,{isBoosted:true,boostedUntil:expiresAt,boostedByPayment:entitlement.id,boostedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
+        tx.update(entitlement.ref,{productId,boostActivatedAt:admin.firestore.FieldValue.serverTimestamp()});
+      });
       return reply(200,{success:true,boostedUntil:stamp(expiresAt)});
     }
     if (data.action === 'create_promotion_request') {
