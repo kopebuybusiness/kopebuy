@@ -188,3 +188,14 @@ body.admin-page:before{content:"";position:fixed;inset:0;z-index:-1;pointer-even
  .location-filters label{flex:1 1 calc(50% - 8px)}
  .location-filters .village-filter{flex-basis:100%}
 }
+
+/* Live marketplace feed and promoted product treatment */
+.live-search-note{font-size:11px;font-weight:800;color:#168b72;white-space:nowrap;padding:0 8px}
+.featured-section{padding:26px max(calc((100% - 1120px)/2),5%) 45px}
+.featured-section .section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 20px}
+.featured-section .section-head h2{font:800 clamp(22px,3vw,29px) Manrope,sans-serif;color:#17213d;margin:7px 0}
+.featured-section .section-head p{color:#69758c;font-size:12px;margin:0}
+.live-feed-indicator{font-size:10px;font-weight:900;letter-spacing:.8px;color:#12815d;background:#e7f8ef;border:1px solid #c9efda;border-radius:30px;padding:8px 12px;white-space:nowrap}
+.boosted-badge{position:absolute;top:10px;left:10px;z-index:2;padding:6px 9px;border-radius:7px;background:linear-gradient(100deg,#ffb62e,#ff8a00);color:#382000;font-size:9px;font-weight:1000;letter-spacing:.5px;box-shadow:0 5px 14px #a65a2533}
+.product-open-image{position:relative}
+@media(max-width:620px){.featured-section{padding:25px 4% 38px}.featured-section .section-head{align-items:flex-start;flex-direction:column}.live-search-note{display:none}}
