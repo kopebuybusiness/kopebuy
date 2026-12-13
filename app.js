@@ -1,10 +1,10 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, updateProfile } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, orderBy, limit, serverTimestamp, updateDoc, deleteDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { ugandaLocations, refugeeSettlements } from './locations-uganda.js';
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
-const $=s=>document.querySelector(s); let marketplaceProducts=[]; let activeDeskSection='sales'; let deskRecords=[]; const categories=['Electronics & Phones','Fashion & Clothing','Food & Groceries','Furniture & Home','Beauty & Cosmetics','Agriculture & Farm Products','Vehicles & Spare Parts','Building Materials','Property & Rentals','Restaurants & Food Services','Education & Services','Jobs & Opportunities','Other'];
+const $=s=>document.querySelector(s); let marketplaceProducts=[]; let unsubscribeMarketplaceProducts=null; let activeDeskSection='sales'; let deskRecords=[]; const categories=['Electronics & Phones','Fashion & Clothing','Food & Groceries','Furniture & Home','Beauty & Cosmetics','Agriculture & Farm Products','Vehicles & Spare Parts','Building Materials','Property & Rentals','Restaurants & Food Services','Education & Services','Jobs & Opportunities','Other'];
 const icons=['▣','✦','◉','⌂','✿','♧','⌁','▤','⌂','♨','▧','↗','＋'];
 function showToast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3600)}
 function openModal(html){$('#modalContent').innerHTML=html;$('#modalBackdrop').classList.remove('hidden');$('#accountMenu').classList.add('hidden')}
@@ -347,11 +347,27 @@ async function loadAdvertisements(){
   section.hidden=false;
  }catch(e){section.hidden=true;console.warn('Sponsored listings unavailable',e)}
 }
-async function loadProducts(){
+function loadProducts(){
+ if(unsubscribeMarketplaceProducts){unsubscribeMarketplaceProducts();unsubscribeMarketplaceProducts=null}
  try{
-  const q=query(collection(db,'products'),where('status','==','published'),limit(100));
-  const snap=await getDocs(q);marketplaceProducts=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>{const now=Date.now(),av=a.boostedUntil?.toMillis?a.boostedUntil.toMillis():0,bv=b.boostedUntil?.toMillis?b.boostedUntil.toMillis():0;return (bv>now?1:0)-(av>now?1:0)});
-  applyMarketplaceFilters();
+  // Only published listings are requested, so visitors do not need an account and hidden listings stay private.
+  // Keep this query unbounded for now so a new randomly-ID'd product is never missed by a first-100 limit.
+  const q=query(collection(db,'products'),where('status','==','published'));
+  unsubscribeMarketplaceProducts=onSnapshot(q,snap=>{
+   marketplaceProducts=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>{
+    const now=Date.now();
+    const av=a.boostedUntil?.toMillis?a.boostedUntil.toMillis():0;
+    const bv=b.boostedUntil?.toMillis?b.boostedUntil.toMillis():0;
+    const boostDiff=Number(bv>now)-Number(av>now);
+    if(boostDiff)return boostDiff;
+    const at=a.createdAt?.toMillis?a.createdAt.toMillis():0;
+    const bt=b.createdAt?.toMillis?b.createdAt.toMillis():0;
+    return bt-at;
+   });
+   applyMarketplaceFilters();
+  },error=>{
+   console.warn('Live public product feed unavailable',error);
+  });
  }catch(e){console.warn('Products unavailable until Firestore is configured',e)}
 }
 function renderCategories(){
