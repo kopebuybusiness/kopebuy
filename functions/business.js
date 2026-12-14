@@ -104,7 +104,8 @@ exports.handler = async event => {
       return reply(200, {
         business: {
           businessName: text(s.businessName || s.name, 120), name: text(s.name, 120),
-          description: text(s.description, 1200), sellerType: text(s.sellerType, 60),
+          description: text(s.description, 1200), sellerType: text(s.sellerType, 60), accountType: text(s.accountType || s.sellerType, 60),
+          logoUrl: text(s.logoUrl, 1200), coverImageUrl: text(s.coverImageUrl, 1200),
           category: text(s.category, 80), whatsappNumber: text(s.whatsappNumber || s.phone, 40),
           phone: text(s.phone || s.whatsappNumber, 40), region: text(s.region, 40),
           district: text(s.district, 80), subCounty: text(s.subCounty, 100),
@@ -181,6 +182,22 @@ exports.handler = async event => {
       const snap=await db.collection('sellerPayments').where('uid','==',decoded.uid).limit(100).get();
       return reply(200,{payments:snap.docs.map(d=>({id:d.id,...d.data(),createdAt:stamp(d.data().createdAt),expiresAt:stamp(d.data().expiresAt),boostActivatedAt:stamp(d.data().boostActivatedAt)})).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))});
     }
+    if (data.action === 'update_business_profile') {
+      const input=data.fields||{}, fields={};
+      const allowed=['businessName','accountType','phone','whatsappNumber','description','logoUrl','coverImageUrl'];
+      for(const key of allowed) if(Object.prototype.hasOwnProperty.call(input,key)) fields[key]=text(input[key],key==='description'?1200:key.endsWith('Url')?1200: key==='businessName'?120: key==='accountType'?60:40);
+      if(!fields.businessName) return reply(400,{error:'Enter your business or organisation name.'});
+      if(fields.accountType&&!['individual','business','restaurant','school','hospital','church','ngo','factory','hotel','professional','transport'].includes(fields.accountType)) return reply(400,{error:'Choose a valid account type.'});
+      if(fields.whatsappNumber&&!/^256[0-9]{9}$/.test(fields.whatsappNumber)) return reply(400,{error:'Enter a valid Ugandan WhatsApp number.'});
+      for(const key of ['logoUrl','coverImageUrl']) if(fields[key]&&!fields[key].startsWith('https://res.cloudinary.com/brxkxr4g/image/upload/')) return reply(400,{error:'Business images must use KopeBuy Cloudinary uploads.'});
+      if(!Object.keys(fields).length) return reply(400,{error:'No business information was supplied.'});
+      fields.profileUpdatedAt=admin.firestore.FieldValue.serverTimestamp();
+      await db.collection('users').doc(decoded.uid).set(fields,{merge:true});
+      const applicationId=profileSnap.data().sellerApplicationId;
+      if(applicationId){const appRef=db.collection('sellerApplications').doc(String(applicationId));if((await appRef.get()).exists)await appRef.set(fields,{merge:true});}
+      return reply(200,{success:true});
+    }
+
     if (data.action === 'publish_product') {
       const p = data.product || {};
       const name = text(p.name, 120);
