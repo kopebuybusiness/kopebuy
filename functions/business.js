@@ -168,7 +168,21 @@ exports.handler = async event => {
     if (profileSnap.data().accountStatus==='suspended') return reply(403,{error:'This seller account is currently suspended. Contact KopeBuy support.'});
     if (profileSnap.data().sellerStatus==='rejected') return reply(403,{error:'Your seller application was rejected. Contact KopeBuy support before publishing or managing listings.'});
     const membershipApproved=profileSnap.data().sellerStatus==='approved'&&profileSnap.data().membershipStatus==='active';
-    if(!membershipApproved&&!['update_business_profile'].includes(data.action))return reply(403,{error:'Your UGX 54,000 six-month seller membership must be verified and approved before you can publish products or use seller tools.'});
+    if(!membershipApproved&&!['update_business_profile','submit_membership_payment'].includes(data.action))return reply(403,{error:'Your UGX 54,000 six-month seller membership must be verified and approved before you can publish products or use seller tools.'});
+    if(data.action==='submit_membership_payment'){
+      if(membershipApproved)return reply(409,{error:'Your seller membership is already active.'});
+      const transactionId=text(data.transactionId,80).toUpperCase();
+      if(!transactionId)return reply(400,{error:'Enter your MTN transaction ID.'});
+      const applicationId=text(profileSnap.data().sellerApplicationId,160);
+      if(!/^[A-Za-z0-9_-]{1,160}$/.test(applicationId))return reply(409,{error:'Your seller application record could not be found. Contact KopeBuy support.'});
+      const duplicate=await db.collection('sellerApplications').where('transactionId','==',transactionId).limit(1).get();
+      if(!duplicate.empty&&duplicate.docs[0].id!==applicationId)return reply(409,{error:'That transaction ID has already been submitted.'});
+      const appRef=db.collection('sellerApplications').doc(applicationId),appSnap=await appRef.get();
+      if(!appSnap.exists||appSnap.data().uid!==decoded.uid)return reply(404,{error:'Seller application record not found.'});
+      await appRef.set({transactionId,status:'payment_submitted',paymentSubmittedAt:admin.firestore.FieldValue.serverTimestamp(),updatedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
+      await db.collection('users').doc(decoded.uid).set({sellerStatus:'payment_submitted',membershipStatus:'pending_verification',status:'pending_verification',membershipPaymentSubmittedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
+      return reply(200,{success:true,status:'payment_submitted'});
+    }
     if(data.action==='list_seller_orders'){
       const snap=await db.collection('orders').where('sellerUid','==',decoded.uid).limit(100).get();
       const orders=snap.docs.map(d=>{const x=d.data();return {id:d.id,...x,createdAt:stamp(x.createdAt),updatedAt:stamp(x.updatedAt)}}).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
