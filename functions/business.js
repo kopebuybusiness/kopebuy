@@ -56,7 +56,8 @@ exports.handler = async event => {
       const publishedDocs=snap.docs.filter(d=>d.data().status==='published');
       const sellerUids=[...new Set(publishedDocs.map(d=>text(d.data().sellerUid,128)).filter(Boolean))];
       const sellerSnaps=sellerUids.length?await db.getAll(...sellerUids.map(uid=>db.collection('users').doc(uid))):[];
-      const approvedUids=new Set(sellerSnaps.filter(x=>x.exists&&x.data().role==='seller'&&x.data().sellerStatus==='approved'&&x.data().membershipStatus==='active'&&x.data().accountStatus!=='suspended').map(x=>x.id));
+      const nonCommerceTypes=new Set(['school','hospital','church','ngo','professional','transport']);
+      const approvedUids=new Set(sellerSnaps.filter(x=>x.exists&&x.data().role==='seller'&&x.data().sellerStatus==='approved'&&x.data().membershipStatus==='active'&&x.data().accountStatus!=='suspended'&&!nonCommerceTypes.has(String(x.data().accountType||''))).map(x=>x.id));
       const now = Date.now();
       const products = publishedDocs.filter(d=>approvedUids.has(text(d.data().sellerUid,128))).slice(0,120).map(d => {
         const p = d.data() || {};
@@ -143,7 +144,8 @@ exports.handler = async event => {
       const s = sellerSnap.data();
       if(s.sellerStatus!=='approved'||s.membershipStatus!=='active'||s.accountStatus==='suspended')return reply(404,{error:'This business profile is not currently public.'});
       const [productSnap,contentSnap] = await Promise.all([db.collection('products').where('sellerUid', '==', sellerUid).limit(100).get(),db.collection('businessContent').where('ownerUid','==',sellerUid).limit(80).get()]);
-      const products = productSnap.docs.map(d => {
+      const nonCommerceTypes=new Set(['school','hospital','church','ngo','professional','transport']);
+      const products = (nonCommerceTypes.has(String(s.accountType||''))?[]:productSnap.docs).map(d => {
         const p = d.data() || {};
         if (p.status !== 'published') return null;
         return {
@@ -319,6 +321,7 @@ exports.handler = async event => {
     }
 
     if (data.action === 'publish_product') {
+      if(['school','hospital','church','ngo','professional','transport'].includes(String(profileSnap.data().accountType||'')))return reply(403,{error:'This account type publishes services, programmes and enquiries instead of shop-style product listings.'});
       const p = data.product || {};
       const name = text(p.name, 120);
       const category = text(p.category, 80);
@@ -350,6 +353,7 @@ exports.handler = async event => {
     }
 
     if (['edit_product','set_product_status','delete_product'].includes(data.action)) {
+      if(['school','hospital','church','ngo','professional','transport'].includes(String(profileSnap.data().accountType||'')))return reply(403,{error:'This account type manages service information and enquiries, not shop-style product listings.'});
       const productId = text(data.productId, 150);
       if (!/^[A-Za-z0-9_-]{1,150}$/.test(productId)) return reply(400, { error: 'Invalid product listing.' });
       const ref = db.collection('products').doc(productId);
