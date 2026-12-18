@@ -108,6 +108,7 @@ function showSellerMembershipPayment(profile){
  openModal('<div class="modal-kicker">SELLER MEMBERSHIP · REQUIRED</div><h2>Complete your membership payment</h2><p class="modal-sub">Your seller profile is saved, but products cannot be published until KopeBuy verifies your six-month membership payment.</p><div class="payment-card"><small>MEMBERSHIP · 6 MONTHS</small><strong>UGX 54,000</strong><span>MTN MoMo Pay merchant code</span><b>79073383</b></div><form id="sellerMembershipForm"><label>MTN transaction ID<input name="transactionId" maxlength="80" required placeholder="Enter the ID from your payment receipt"></label><button class="btn btn-primary full" type="submit">Submit payment reference</button></form><p class="form-note">After submission, the KopeBuy team will verify the payment in the merchant records. Seller publishing remains locked until approval.</p>');
  $('#sellerMembershipForm').onsubmit=async e=>{e.preventDefault();const form=e.target,button=form.querySelector('button[type=submit]'),transactionId=String(new FormData(form).get('transactionId')||'').trim().toUpperCase();if(!transactionId)return;button.disabled=true;button.textContent='Submitting…';try{
   await businessRequest({action:'submit_membership_payment',transactionId});
+  await updateAuthUI(auth.currentUser);
   const userRef=doc(db,'users',auth.currentUser.uid);
   openModal('<div class="modal-kicker">PAYMENT REFERENCE SUBMITTED</div><h2>Waiting for verification</h2><p class="modal-sub">Your membership transaction ID has been sent to KopeBuy administration. Product publishing will unlock after the payment is verified and your seller account is approved.</p><div class="status-pill">PENDING ADMIN APPROVAL</div><button class="btn btn-primary full" id="membershipDone">Open account status</button>');$('#membershipDone').onclick=async()=>{const snap=await getDoc(userRef);if(snap.exists())openSellerDashboard(snap.data())};
  }catch(err){showToast(friendlyError(err));button.disabled=false;button.textContent='Submit payment reference'}};
@@ -542,17 +543,18 @@ async function updateAuthUI(user){
   owner=await isOwner(user);
  }
  const seller=!!user&&(profile.role==='seller'||!!profile.sellerApplicationId),verifiedSeller=seller&&profile.role==='seller'&&profile.sellerStatus==='approved'&&profile.membershipStatus==='active';
+ const membershipReview=seller&&(profile.membershipStatus==='pending_verification'||profile.sellerStatus==='payment_submitted');
  const suspended=seller&&profile.accountStatus==='suspended';
  const sellerAction=()=>openSellerDashboard(profile);
  const ownerAction=()=>location.href='admin.html';
  const hero=$('#heroSellerBtn'),banner=$('#sellerApplyBtn'),nav=$('#sellerNavLink');document.body.classList.toggle('user-signed-in',!!user);document.querySelector('.hero-actions')?.classList.toggle('hidden',!!user);banner?.classList.toggle('hidden',!!user&&!seller&&!owner);nav?.classList.toggle('hidden',!!user&&!seller&&!owner);$('#sellerPromoActions')?.classList.toggle('hidden',!verifiedSeller||owner||suspended);
  const label=owner?'Open Owner Console →':seller?(verifiedSeller?'Open Seller Studio →':'Complete seller membership →'):'Start selling';
  const action=owner?ownerAction:seller?sellerAction:openSellerRegistration;
- [hero,banner].filter(Boolean).forEach(el=>{el.textContent=owner?'Owner Console →':seller?(verifiedSeller?'Open Seller Studio →':'Seller account →'):'Become a seller →';el.href=owner?'admin.html':seller?'#':(el===hero?'#sell':'#');el.onclick=e=>{if(owner||seller){e.preventDefault();(owner?ownerAction:sellerAction)() }else if(el===banner){e.preventDefault();action()}}});
+ [hero,banner].filter(Boolean).forEach(el=>{el.textContent=owner?'Owner Console →':seller?(verifiedSeller?'Open Seller Studio →':membershipReview?'Membership under review':'Seller account →'):'Become a seller →';el.href=owner?'admin.html':seller?'#':(el===hero?'#sell':'#');el.onclick=e=>{if(owner||seller){e.preventDefault();(owner?ownerAction:sellerAction)() }else if(el===banner){e.preventDefault();action()}}});
  if(hero&&!owner&&!seller){hero.textContent='Start selling';hero.href='#sell';hero.onclick=null}
- if(nav){nav.textContent=owner?'Owner Console':seller?(verifiedSeller?'Seller Studio':'Seller account'):'Sell on KopeBuy';nav.href=owner?'admin.html':seller?'#':'#sell';nav.onclick=owner?(e=>{e.preventDefault();ownerAction()}):seller?(e=>{e.preventDefault();sellerAction()}):null}
+ if(nav){nav.textContent=owner?'Owner Console':seller?(verifiedSeller?'Seller Studio':membershipReview?'Membership under review':'Seller account'):'Sell on KopeBuy';nav.href=owner?'admin.html':seller?'#':'#sell';nav.onclick=owner?(e=>{e.preventDefault();ownerAction()}):seller?(e=>{e.preventDefault();sellerAction()}):null}
  $('#menuOwnerLink').hidden=!owner;$('#menuSellerLink').hidden=!seller;
- $('#menuSellerLink').textContent=suspended?'Seller account (suspended)':verifiedSeller?'Seller Studio':'Complete membership';
+ $('#menuSellerLink').textContent=suspended?'Seller account (suspended)':verifiedSeller?'Seller Studio':membershipReview?'Membership under review':'Complete membership';
 }
 
 $('#headerLogin').onclick=openLogin;
