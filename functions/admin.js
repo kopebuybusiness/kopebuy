@@ -41,7 +41,7 @@ exports.handler = async event => {
     if (data.action === 'whoami') return reply(200, { isOwner: true, email: decoded.email });
 
     if (data.action === 'overview') {
-      const [apps,sellers,products,ads,payments,buyers,orders,activity]=await Promise.all([
+      const [apps,sellers,products,ads,payments,buyers,orders,enquiries,activity]=await Promise.all([
         db.collection('sellerApplications').limit(500).get(),
         db.collection('users').where('role','==','seller').limit(500).get(),
         db.collection('products').limit(500).get(),
@@ -49,6 +49,7 @@ exports.handler = async event => {
         db.collection('sellerPayments').limit(250).get(),
         db.collection('users').where('role','==','buyer').limit(500).get(),
         db.collection('orders').limit(300).get(),
+        db.collection('businessEnquiries').limit(300).get(),
         db.collection('loginActivity').orderBy('createdAt','desc').limit(200).get()
       ]);
       const now=Date.now(),since=now-30*24*60*60*1000;
@@ -61,6 +62,7 @@ exports.handler = async event => {
       const activeAds=ads.docs.filter(x=>{const a=x.data(),v=a.expiresAt;return a.status==='approved'&&v&&typeof v.toMillis==='function'&&v.toMillis()>now}).length;
       const waitingPromotions=payments.docs.filter(x=>x.data().status==='payment_submitted').length;
       const waitingOrders=orders.docs.filter(x=>['pending','awaiting_seller'].includes(x.data().status)).length;
+      const newEnquiries=enquiries.docs.filter(x=>['new','in_progress'].includes(x.data().status)).length;
       const recentActivity=activity.docs.filter(x=>{const v=x.data().createdAt;return v&&v.toMillis&&v.toMillis()>=since;});
       const successLogins=recentActivity.filter(x=>x.data().success===true).length;
       const failedLogins=recentActivity.filter(x=>x.data().success===false).length;
@@ -71,7 +73,7 @@ exports.handler = async event => {
         products:products.size,publishedProducts,hiddenProducts,boostedProducts:boosted,
         productCategories:categories.size,organisationTypes:orgTypes.size,
         buyerAccounts:buyers.size,activeAdvertisements:activeAds,pendingPromotionPayments:waitingPromotions,
-        customerOrders:orders.size,pendingOrders:waitingOrders,loginAttempts30Days:recentActivity.length,
+        customerOrders:orders.size,pendingOrders:waitingOrders,totalEnquiries:enquiries.size,openEnquiries:newEnquiries,loginAttempts30Days:recentActivity.length,
         successfulLogins30Days:successLogins,failedLogins30Days:failedLogins,applications:apps.size
       }});
     }
