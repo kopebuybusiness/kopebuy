@@ -52,7 +52,7 @@ function sellerDash(profile){
 }
 async function openLogin(){openModal(authForm('login'));bindAuth('login')}
 async function recordLoginAttempt(email,success,reasonCode=''){
- try{await fetch('/.netlify/functions/login-audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,success,reasonCode})})}catch(error){console.warn('Login activity could not be recorded',error)}
+ try{const headers={'Content-Type':'application/json'};if(success&&auth.currentUser)headers.Authorization='Bearer '+await auth.currentUser.getIdToken();await fetch('/.netlify/functions/login-audit',{method:'POST',headers,body:JSON.stringify({email,success,reasonCode})})}catch(error){console.warn('Login activity could not be recorded',error)}
 }
 function bindAuth(mode){
  $('#authForm')?.addEventListener('submit',async e=>{
