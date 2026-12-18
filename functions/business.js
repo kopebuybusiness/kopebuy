@@ -95,6 +95,19 @@ exports.handler = async event => {
       return reply(200,{businesses});
     }
 
+    if(data.action==='place_enquiry'){
+      const ownerUid=text(data.ownerUid,128),customerName=text(data.customerName,120),customerPhone=text(data.customerPhone,40).replace(/[^0-9]/g,''),customerEmail=text(data.customerEmail,180),subject=text(data.subject,120),message=text(data.message,1200),location=text(data.location,250);
+      if(!/^[A-Za-z0-9_-]{1,128}$/.test(ownerUid)||!customerName||!/^256[0-9]{9}$/.test(customerPhone)||!message)return reply(400,{error:'Enter your name, valid Ugandan phone number and enquiry message.'});
+      const ownerSnap=await db.collection('users').doc(ownerUid).get();
+      if(!ownerSnap.exists||ownerSnap.data().role!=='seller'||ownerSnap.data().sellerStatus!=='approved'||ownerSnap.data().membershipStatus!=='active'||ownerSnap.data().accountStatus==='suspended')return reply(404,{error:'This organisation is not currently accepting enquiries.'});
+      const ref=await db.collection('businessEnquiries').add({
+        ownerUid,organisationName:text(ownerSnap.data().businessName||ownerSnap.data().name,120),accountType:text(ownerSnap.data().accountType,40),
+        customerName,customerPhone,customerEmail,location,subject,message,status:'new',
+        createdAt:admin.firestore.FieldValue.serverTimestamp(),updatedAt:admin.firestore.FieldValue.serverTimestamp()
+      });
+      return reply(200,{success:true,enquiryId:ref.id,status:'new'});
+    }
+
     if(data.action==='place_order'){
       const productId=text(data.productId,150),customerName=text(data.customerName,120),customerPhone=text(data.customerPhone,40).replace(/[^0-9]/g,''),deliveryLocation=text(data.deliveryLocation,300),notes=text(data.notes,600);
       const quantity=Number(data.quantity);
@@ -183,6 +196,19 @@ exports.handler = async event => {
       await appRef.set({transactionId,status:'payment_submitted',paymentSubmittedAt:admin.firestore.FieldValue.serverTimestamp(),updatedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
       await db.collection('users').doc(decoded.uid).set({sellerStatus:'payment_submitted',membershipStatus:'pending_verification',status:'pending_verification',membershipPaymentSubmittedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
       return reply(200,{success:true,status:'payment_submitted'});
+    }
+    if(data.action==='list_business_enquiries'){
+      const snap=await db.collection('businessEnquiries').where('ownerUid','==',decoded.uid).limit(150).get();
+      const enquiries=snap.docs.map(d=>{const x=d.data();return {id:d.id,...x,createdAt:stamp(x.createdAt),updatedAt:stamp(x.updatedAt)}}).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+      return reply(200,{enquiries});
+    }
+    if(data.action==='update_enquiry_status'){
+      const id=text(data.enquiryId,150),status=String(data.status||'');
+      if(!/^[A-Za-z0-9_-]{1,150}$/.test(id)||!['contacted','in_progress','resolved','closed'].includes(status))return reply(400,{error:'Choose a valid enquiry and status.'});
+      const ref=db.collection('businessEnquiries').doc(id),snap=await ref.get();
+      if(!snap.exists||snap.data().ownerUid!==decoded.uid)return reply(404,{error:'Enquiry not found for this organisation.'});
+      await ref.update({status,updatedAt:admin.firestore.FieldValue.serverTimestamp()});
+      return reply(200,{success:true});
     }
     if(data.action==='list_seller_orders'){
       const snap=await db.collection('orders').where('sellerUid','==',decoded.uid).limit(100).get();
