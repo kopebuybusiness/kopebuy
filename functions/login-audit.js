@@ -22,13 +22,13 @@ exports.handler=async event=>{
  try{
   const data=JSON.parse(event.body||'{}'),email=cleanEmail(data.email);
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||typeof data.success!=='boolean')return reply(400,{error:'Valid login details are required.'});
-  const hour=Math.floor(Date.now()/3600000),digest=crypto.createHash('sha256').update(email).digest('hex').slice(0,32);
-  const rateRef=db.collection('loginAuditLimits').doc(digest+'_'+hour);
+  const now=Date.now(),digest=crypto.createHash('sha256').update(email).digest('hex').slice(0,32);
+  const rateRef=db.collection('loginAuditLimits').doc(digest);
   const allowed=await db.runTransaction(async tx=>{
-   const snap=await tx.get(rateRef),count=Number(snap.exists?snap.data().count:0);
-   if(count>=15)return false;
-   tx.set(rateRef,{count:count+1,expiresAt:admin.firestore.Timestamp.fromMillis((hour+48)*3600000)},{merge:true});
-   return true;
+   const snap=await tx.get(rateRef),record=snap.exists?snap.data():{},resetAt=record.resetAt&&record.resetAt.toMillis?record.resetAt.toMillis():0;
+   if(!snap.exists||resetAt<=now){tx.set(rateRef,{count:1,resetAt:admin.firestore.Timestamp.fromMillis(now+3600000)});return true;}
+   const count=Number(record.count||0);if(count>=15)return false;
+   tx.set(rateRef,{count:count+1},{merge:true});return true;
   });
   if(!allowed)return reply(429,{error:'Too many audit events for this account in a short period.'});
   const info=classifyAgent(event.headers['user-agent']||event.headers['User-Agent']||'');
