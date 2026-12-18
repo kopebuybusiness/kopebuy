@@ -52,12 +52,13 @@ exports.handler = async event => {
       return reply(200,{advertisements:ads});
     }
     if (data.action === 'list_public_products') {
-      const snap = await db.collection('products').where('status', '==', 'published').orderBy('createdAt', 'desc').limit(120).get();
-      const sellerUids=[...new Set(snap.docs.map(d=>text(d.data().sellerUid,128)).filter(Boolean))];
+      const snap = await db.collection('products').orderBy('createdAt', 'desc').limit(250).get();
+      const publishedDocs=snap.docs.filter(d=>d.data().status==='published');
+      const sellerUids=[...new Set(publishedDocs.map(d=>text(d.data().sellerUid,128)).filter(Boolean))];
       const sellerSnaps=sellerUids.length?await db.getAll(...sellerUids.map(uid=>db.collection('users').doc(uid))):[];
       const approvedUids=new Set(sellerSnaps.filter(x=>x.exists&&x.data().role==='seller'&&x.data().sellerStatus==='approved'&&x.data().membershipStatus==='active'&&x.data().accountStatus!=='suspended').map(x=>x.id));
       const now = Date.now();
-      const products = snap.docs.filter(d=>approvedUids.has(text(d.data().sellerUid,128))).map(d => {
+      const products = publishedDocs.filter(d=>approvedUids.has(text(d.data().sellerUid,128))).slice(0,120).map(d => {
         const p = d.data() || {};
         return {
           id: d.id, sellerUid: text(p.sellerUid, 128), name: text(p.name, 120),
