@@ -99,6 +99,7 @@ exports.handler = async event => {
       const accountType=String(a.accountType||'business');
       if(!validAccountTypes.includes(accountType))return reply(400,{error:'The application has an invalid account type.'});
       if(accountType!=='individual'&&!a.logoUrl&&!a.coverImageUrl)return reply(400,{error:'A business logo or workplace photo is required before seller approval.'});
+      for(const url of [a.logoUrl,a.coverImageUrl].filter(Boolean))if(!String(url).startsWith('https://res.cloudinary.com/brxkxr4g/image/upload/'))return reply(400,{error:'Business branding images must use KopeBuy’s image service.'});
       if (!a.transactionId || a.status !== 'payment_submitted') {
         return reply(400, { error: 'A submitted payment reference is required before approval.' });
       }
@@ -246,6 +247,8 @@ exports.handler = async event => {
         const limits = { name:120, businessName:120, phone:40, whatsappNumber:40, sellerType:60, accountType:40, category:80, region:40, district:80, subCounty:100, settlement:100, areaType:30, localAreaName:120, town:100, village:100, description:1200, logoUrl:1200, coverImageUrl:1200 };
         fields[key] = text(data.fields[key], limits[key]);
       }
+      if(fields.accountType&&!['individual','business','restaurant','school','hospital','church','ngo','factory','hotel','professional','transport'].includes(fields.accountType))return reply(400,{error:'Choose a valid seller account type.'});
+      for(const key of ['logoUrl','coverImageUrl'])if(fields[key]&&!fields[key].startsWith('https://res.cloudinary.com/brxkxr4g/image/upload/'))return reply(400,{error:'Business branding images must use KopeBuy’s image service.'});
       if (!Object.keys(fields).length) return reply(400, { error: 'No seller details were supplied.' });
       fields.profileUpdatedAt = admin.firestore.FieldValue.serverTimestamp();
       fields.profileUpdatedBy = decoded.email;
