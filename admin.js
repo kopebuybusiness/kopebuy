@@ -25,7 +25,7 @@ async function loadOverview(){
    ['Suspended sellers',m.suspendedSellers],['Published products',m.publishedProducts],['Hidden / unpublished products',m.hiddenProducts],
    ['Active boosted products',m.boostedProducts],['Product categories in use',m.productCategories],['Organisation account types',m.organisationTypes],
    ['Buyer accounts',m.buyerAccounts],['Active advertisements',m.activeAdvertisements],['Pending promotion payments',m.pendingPromotionPayments],
-   ['Customer orders',m.customerOrders],['Orders awaiting action',m.pendingOrders],['Login attempts · 30 days',m.loginAttempts30Days],
+   ['Customer orders',m.customerOrders],['Orders awaiting action',m.pendingOrders],['Customer enquiries',m.totalEnquiries],['Open enquiries',m.openEnquiries],['Login attempts · 30 days',m.loginAttempts30Days],
    ['Successful logins · 30 days',m.successfulLogins30Days],['Failed logins · 30 days',m.failedLogins30Days]
   ];
   $('#adminContent').innerHTML='<div class="admin-title-row"><div><h2>Marketplace overview</h2><p class="admin-note">Operational statistics across sellers, products, promotions, customers, orders and account security.</p></div>'+button('Refresh','id="refreshSection"')+'</div>'+
