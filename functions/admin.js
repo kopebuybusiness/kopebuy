@@ -234,10 +234,10 @@ exports.handler = async event => {
       const ref = db.collection('users').doc(uid);
       const snap = await ref.get();
       if (!snap.exists || snap.data().role !== 'seller') return reply(404, { error: 'Seller account not found.' });
-      const allowed = ['name','businessName','phone','whatsappNumber','sellerType','category','region','district','subCounty','settlement','areaType','localAreaName','town','village','description'];
+      const allowed = ['name','businessName','phone','whatsappNumber','sellerType','accountType','category','region','district','subCounty','settlement','areaType','localAreaName','town','village','description','logoUrl','coverImageUrl'];
       const fields = {};
       for (const key of allowed) if (Object.prototype.hasOwnProperty.call(data.fields || {}, key)) {
-        const limits = { name:120, businessName:120, phone:40, whatsappNumber:40, sellerType:60, category:80, region:40, district:80, subCounty:100, settlement:100, areaType:30, localAreaName:120, town:100, village:100, description:1200 };
+        const limits = { name:120, businessName:120, phone:40, whatsappNumber:40, sellerType:60, accountType:40, category:80, region:40, district:80, subCounty:100, settlement:100, areaType:30, localAreaName:120, town:100, village:100, description:1200, logoUrl:1200, coverImageUrl:1200 };
         fields[key] = text(data.fields[key], limits[key]);
       }
       if (!Object.keys(fields).length) return reply(400, { error: 'No seller details were supplied.' });
