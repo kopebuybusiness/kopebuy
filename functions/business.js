@@ -201,6 +201,7 @@ exports.handler = async event => {
       if(!appSnap.exists||appSnap.data().uid!==decoded.uid)return reply(404,{error:'Seller application record not found.'});
       const application=appSnap.data(),accountType=String(application.accountType||sellerProfile.accountType||'business');
       if(accountType!=='individual'&&!application.logoUrl&&!application.coverImageUrl&&!sellerProfile.logoUrl&&!sellerProfile.coverImageUrl)return reply(400,{error:'Upload a business logo or workplace photo before submitting membership payment.'});
+      for(const url of [application.logoUrl||sellerProfile.logoUrl,application.coverImageUrl||sellerProfile.coverImageUrl].filter(Boolean))if(!String(url).startsWith('https://res.cloudinary.com/brxkxr4g/image/upload/'))return reply(400,{error:'Business branding images must be uploaded to KopeBuy’s image service.'});
       if(!['individual','business','restaurant','school','hospital','church','ngo','factory','hotel','professional','transport'].includes(accountType))return reply(400,{error:'Choose a valid seller account type.'});
       await appRef.set({transactionId,status:'payment_submitted',paymentSubmittedAt:admin.firestore.FieldValue.serverTimestamp(),updatedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
       await db.collection('users').doc(decoded.uid).set({sellerStatus:'payment_submitted',membershipStatus:'pending_verification',status:'pending_verification',membershipPaymentSubmittedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
