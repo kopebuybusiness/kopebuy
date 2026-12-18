@@ -22,7 +22,7 @@ exports.handler=async event=>{
  try{
   const data=JSON.parse(event.body||'{}'),email=cleanEmail(data.email);
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||typeof data.success!=='boolean')return reply(400,{error:'Valid login details are required.'});
-  if(data.success){const authHeader=event.headers.authorization||event.headers.Authorization||'',token=authHeader.replace(/^Bearer\\s+/i,'');if(!token)return reply(401,{error:'A verified login session is required for successful sign-in records.'});const decoded=await admin.auth().verifyIdToken(token);if((decoded.email||'').toLowerCase()!==email)return reply(403,{error:'The login account does not match the verified session.'});}
+  if(data.success){const authHeader=event.headers.authorization||event.headers.Authorization||'',token=authHeader.replace(/^Bearer\s+/i,'');if(!token)return reply(401,{error:'A verified login session is required for successful sign-in records.'});const decoded=await admin.auth().verifyIdToken(token);if((decoded.email||'').toLowerCase()!==email)return reply(403,{error:'The login account does not match the verified session.'});}
   const now=Date.now(),digest=crypto.createHash('sha256').update(email).digest('hex').slice(0,32);
   const rateRef=db.collection('loginAuditLimits').doc(digest);
   const allowed=await db.runTransaction(async tx=>{
