@@ -199,6 +199,9 @@ exports.handler = async event => {
       if(!duplicate.empty&&duplicate.docs[0].id!==applicationId)return reply(409,{error:'That transaction ID has already been submitted.'});
       const appRef=db.collection('sellerApplications').doc(applicationId),appSnap=await appRef.get();
       if(!appSnap.exists||appSnap.data().uid!==decoded.uid)return reply(404,{error:'Seller application record not found.'});
+      const application=appSnap.data(),accountType=String(application.accountType||sellerProfile.accountType||'business');
+      if(accountType!=='individual'&&!application.logoUrl&&!application.coverImageUrl&&!sellerProfile.logoUrl&&!sellerProfile.coverImageUrl)return reply(400,{error:'Upload a business logo or workplace photo before submitting membership payment.'});
+      if(!['individual','business','restaurant','school','hospital','church','ngo','factory','hotel','professional','transport'].includes(accountType))return reply(400,{error:'Choose a valid seller account type.'});
       await appRef.set({transactionId,status:'payment_submitted',paymentSubmittedAt:admin.firestore.FieldValue.serverTimestamp(),updatedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
       await db.collection('users').doc(decoded.uid).set({sellerStatus:'payment_submitted',membershipStatus:'pending_verification',status:'pending_verification',membershipPaymentSubmittedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
       return reply(200,{success:true,status:'payment_submitted'});
