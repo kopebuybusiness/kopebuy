@@ -57,16 +57,18 @@ exports.handler = async event => {
       const sellerUids=[...new Set(publishedDocs.map(d=>text(d.data().sellerUid,128)).filter(Boolean))];
       const sellerSnaps=sellerUids.length?await db.getAll(...sellerUids.map(uid=>db.collection('users').doc(uid))):[];
       const nonCommerceTypes=new Set(['school','hospital','church','ngo','professional','transport']);
+      const sellerMap=new Map(sellerSnaps.filter(x=>x.exists).map(x=>[x.id,x.data()]));
       const approvedUids=new Set(sellerSnaps.filter(x=>x.exists&&x.data().role==='seller'&&x.data().sellerStatus==='approved'&&x.data().membershipStatus==='active'&&x.data().accountStatus!=='suspended'&&!nonCommerceTypes.has(String(x.data().accountType||''))).map(x=>x.id));
       const now = Date.now();
       const products = publishedDocs.filter(d=>approvedUids.has(text(d.data().sellerUid,128))).slice(0,120).map(d => {
-        const p = d.data() || {};
+        const p = d.data() || {},sellerProfile=sellerMap.get(text(p.sellerUid,128))||{};
         return {
           id: d.id, sellerUid: text(p.sellerUid, 128), name: text(p.name, 120),
           price: Number(p.price || 0), category: text(p.category, 80),
           description: text(p.description, 1500), imageUrl: text(p.imageUrl, 1200),
           sellerName: text(p.sellerName || p.businessName, 120),
-          businessName: text(p.businessName || p.sellerName, 120),
+          businessName: text(p.businessName || sellerProfile.businessName || p.sellerName, 120),
+          sellerLogoUrl:text(sellerProfile.logoUrl,1200),sellerCoverImageUrl:text(sellerProfile.coverImageUrl,1200),sellerAccountType:text(sellerProfile.accountType,40),
           sellerPhone: text(p.sellerPhone || p.phone, 40),
           sellerWhatsapp: text(p.sellerWhatsapp, 40),
           whatsappNumber: text(p.whatsappNumber || p.sellerWhatsapp || p.sellerPhone || p.phone, 40),
