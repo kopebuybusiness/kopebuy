@@ -450,6 +450,19 @@ function applyMarketplaceFilters(){
  const found=marketplaceProducts.filter(p=>{const hay=[p.name,p.description,p.category,p.sellerName,p.businessName,p.subCounty,p.settlement,p.localAreaName,p.village,p.town,p.district,p.region].join(' ').toLowerCase();const categoryMatch=!category||(category==='Other'?(p.category==='Other'||!knownCategories.includes(p.category)):p.category===category);const localOptions=[p.subCounty,p.settlement,p.localAreaName].filter(Boolean).map(v=>String(v).toLowerCase());const villageValue=[p.village,p.town].filter(Boolean).join(' ').toLowerCase();return (!term||hay.includes(term))&&categoryMatch&&(!region||p.region===region)&&(!district||p.district===district)&&(!locality||localOptions.includes(locality))&&(!village||villageValue.includes(village));});
  renderProductCards(sortMarketplaceProducts(found));syncCategoryTiles();
 }
+async function loadPublicBusinesses(){
+ const grid=$('#businessDirectoryGrid');if(!grid)return;
+ try{
+  const response=await fetch('/.netlify/functions/business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list_public_businesses'})});
+  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Directory unavailable.');
+  const items=data.businesses||[];
+  grid.innerHTML=items.length?items.slice(0,24).map(x=>{
+   const type=({individual:'Individual seller',business:'Shop / business',restaurant:'Restaurant',school:'School',hospital:'Hospital',church:'Church',ngo:'Organisation / NGO',factory:'Factory',hotel:'Hotel',professional:'Professional service',transport:'Transport / logistics'})[x.accountType]||'Business';
+   const location=[x.localAreaName,x.district,x.region].filter(Boolean).join(', ');
+   return '<a class="business-directory-card" href="business.html?uid='+encodeURIComponent(x.uid)+'">'+(x.logoUrl?'<img loading="lazy" decoding="async" src="'+esc(optimisedImageUrl(x.logoUrl,220))+'" alt="'+esc(x.businessName)+' logo">':'<span class="business-directory-placeholder">K</span>')+'<span><b>'+esc(x.businessName)+'</b><small>'+esc(type)+' · '+esc(x.category||'Services')+'</small><small>'+esc(location||'Uganda')+'</small></span><strong>View page →</strong></a>';
+  }).join(''):'<div class="empty-state">No verified business pages are available yet.</div>';
+ }catch(error){console.warn('Public business directory unavailable',error);grid.innerHTML='<div class="empty-state">Business directory is temporarily unavailable.</div>'}
+}
 async function loadAdvertisements(){
  const section=$('#sponsoredSection'),grid=$('#advertisementGrid');if(!section||!grid)return;
  try{
@@ -531,3 +544,4 @@ bindMarketplaceLocationFilters();
 onAuthStateChanged(auth,user=>updateAuthUI(user));
 loadProducts();
 loadAdvertisements();
+loadPublicBusinesses();
