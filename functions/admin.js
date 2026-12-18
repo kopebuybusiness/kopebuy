@@ -95,6 +95,10 @@ exports.handler = async event => {
       const appSnap = await ref.get();
       if (!appSnap.exists) return reply(404, { error: 'Application not found.' });
       const a = appSnap.data();
+      const validAccountTypes=['individual','business','restaurant','school','hospital','church','ngo','factory','hotel','professional','transport'];
+      const accountType=String(a.accountType||'business');
+      if(!validAccountTypes.includes(accountType))return reply(400,{error:'The application has an invalid account type.'});
+      if(accountType!=='individual'&&!a.logoUrl&&!a.coverImageUrl)return reply(400,{error:'A business logo or workplace photo is required before seller approval.'});
       if (!a.transactionId || a.status !== 'payment_submitted') {
         return reply(400, { error: 'A submitted payment reference is required before approval.' });
       }
