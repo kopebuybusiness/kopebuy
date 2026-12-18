@@ -4,7 +4,7 @@ import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, o
 import { firebaseConfig } from './firebase-config.js';
 import { ugandaLocations, refugeeSettlements } from './locations-uganda.js';
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
-const $=s=>document.querySelector(s); let modalHistory=[]; let marketplaceProducts=[]; let unsubscribeMarketplaceProducts=null; let activeDeskSection='sales'; let deskRecords=[]; const categories=['Electronics & Phones','Fashion & Clothing','Food & Groceries','Furniture & Home','Beauty & Cosmetics','Agriculture & Farm Products','Vehicles & Spare Parts','Building Materials','Property & Rentals','Restaurants & Food Services','Education & Services','Jobs & Opportunities','Other'];
+const $=s=>document.querySelector(s); let modalHistory=[]; let marketplaceProducts=[]; let filteredMarketplaceProducts=[]; let marketplacePageSize=24; let unsubscribeMarketplaceProducts=null; let activeDeskSection='sales'; let deskRecords=[]; const categories=['Electronics & Phones','Fashion & Clothing','Food & Groceries','Furniture & Home','Beauty & Cosmetics','Agriculture & Farm Products','Vehicles & Spare Parts','Building Materials','Property & Rentals','Restaurants & Food Services','Education & Services','Jobs & Opportunities','Other'];
 const icons=['▣','✦','◉','⌂','✿','♧','⌁','▤','⌂','♨','▧','↗','＋'];
 function showToast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3600)}
 function openModal(html){const content=$('#modalContent');if(!$('#modalBackdrop').classList.contains('hidden')&&content.childNodes.length){const previous=document.createDocumentFragment();while(content.firstChild)previous.appendChild(content.firstChild);modalHistory.push(previous);}content.innerHTML=html;$('#modalBackdrop').classList.remove('hidden');$('#accountMenu').classList.add('hidden');const close=$('#modalClose');if(close)close.setAttribute('aria-label',modalHistory.length?'Go back':'Close');}
@@ -141,9 +141,9 @@ async function openSellerDashboard(profile){
  $('#editBusinessBtn').onclick=()=>editBusinessProfile(liveProfile);
  $('#membershipBtn')?.addEventListener('click',async()=>{const snap=await getDoc(doc(db,'sellerApplications','app_'+auth.currentUser.uid));if(snap.exists()&&snap.data().status==='payment_submitted'){openModal('<div class="modal-kicker">MEMBERSHIP VERIFICATION</div><h2>Payment reference submitted</h2><p class="modal-sub">Your membership payment is waiting for KopeBuy admin verification. You cannot publish products until it is approved.</p><div class="status-pill">PENDING VERIFICATION</div><button class="btn btn-primary full" id="membershipStatusBack">Back to Seller Studio</button>');$('#membershipStatusBack').onclick=()=>openSellerDashboard(liveProfile);}else showSellerMembershipPayment(liveProfile)});
  $('#addProductBtn')?.addEventListener('click',()=>openProductForm());
- $('#businessDeskBtn').onclick=()=>openBusinessDesk();
- $('#boostPaymentBtn').onclick=()=>openPromotionPayment('boost');
- $('#advertPaymentBtn').onclick=()=>openPromotionPayment('advertisement');
+ $('#businessDeskBtn')?.addEventListener('click',openBusinessDesk);
+ $('#boostPaymentBtn')?.addEventListener('click',()=>openPromotionPayment('boost'));
+ $('#advertPaymentBtn')?.addEventListener('click',()=>openPromotionPayment('advertisement'));
  if(liveProfile.membershipStatus==='active'&&liveProfile.sellerStatus==='approved'){loadSellerPromotionRequests();loadSellerProducts();loadSellerOrders();}
  $('#ordersBtn')?.addEventListener('click',loadSellerOrders);
  $('#businessContentBtn')?.addEventListener('click',()=>openBusinessContent(liveProfile));
@@ -357,15 +357,22 @@ function optimisedImageUrl(url,width=640){
 }
 function renderProductCards(items){
  const grid=$('#productGrid'),section=$('#latestProducts');if(!grid||!section)return;section.hidden=false;
- if(!items.length){grid.innerHTML='<div class="empty-state"><span class="empty-icon">⌕</span><h3>No published listings yet</h3><p>New products published by KopeBuy sellers will appear here automatically. Clear a filter to see listings from all Uganda.</p><button class="btn btn-light" type="button" id="emptyClearFilters">Clear filters</button></div>';$('#emptyClearFilters')?.addEventListener('click',()=>$('#clearFilters')?.click());setFeedStatus('0 PUBLIC LISTINGS');return;}
+ const moreId='loadMoreProducts';
+ let more=$('#'+moreId);
+ if(!items.length){grid.innerHTML='<div class="empty-state"><span class="empty-icon">⌕</span><h3>No published listings yet</h3><p>Published products from approved KopeBuy sellers will appear here. Clear a filter to see more listings.</p><button class="btn btn-light" type="button" id="emptyClearFilters">Clear filters</button></div>';$('#emptyClearFilters')?.addEventListener('click',()=>$('#clearFilters')?.click());if(more)more.hidden=true;setFeedStatus('0 PUBLIC LISTINGS');return;}
  setFeedStatus(items.length.toLocaleString()+' PUBLIC LISTING'+(items.length===1?'':'S'));
- grid.innerHTML=items.map(p=>{
+ const visible=items.slice(0,marketplacePageSize);
+ grid.innerHTML=visible.map((p,index)=>{
   const id=esc(p.id||''),number=normaliseUgandaNumber(p.whatsappNumber||p.sellerWhatsapp||p.sellerPhone||p.phone||''),validPhone=/^256[0-9]{9}$/.test(number),wa=whatsappHref(p),boosted=productBoosted(p);
   const locality=p.village||p.town||p.localAreaName||p.settlement||p.subCounty||'',place=[locality,p.district,p.region].filter((v,i,a)=>v&&a.indexOf(v)===i).join(', ')||'Uganda';
   const image=p.imageUrl?'<img loading="lazy" decoding="async" src="'+esc(optimisedImageUrl(p.imageUrl,480))+'" alt="'+esc(p.name)+'">':'<span>✦</span>';
   return '<article class="product-card'+(boosted?' product-card-boosted':'')+'"><button class="product-image product-open-image" type="button" data-product-details="'+id+'" aria-label="View '+esc(p.name)+'">'+image+(boosted?'<span class="boosted-badge">✦ BOOSTED · TOP PICK</span>':'')+'</button><div class="product-info"><small>'+esc(p.category||'Marketplace')+' · '+esc(place)+'</small><button class="product-title-link" type="button" data-product-details="'+id+'">'+esc(p.name)+'</button><b>UGX '+Number(p.price||0).toLocaleString()+'</b><p>'+esc((p.description||'').slice(0,100))+'</p><button class="product-details-btn" type="button" data-product-details="'+id+'">View details & seller’s other listings →</button><div class="product-contact">'+(validPhone?'<a class="phone-link" href="tel:+'+number+'">Call seller</a><a class="whatsapp-link" target="_blank" rel="noopener noreferrer" href="'+esc(wa)+'">WhatsApp seller</a>':'<span>Seller contact not available</span>')+'</div></div></article>';
  }).join('');
- grid.querySelectorAll('[data-product-details]').forEach(button=>button.addEventListener('click',()=>openProductDetails(button.dataset.productDetails)));
+ grid.onclick=e=>{const button=e.target.closest('[data-product-details]');if(button)openProductDetails(button.dataset.productDetails)};
+ if(!more){more=document.createElement('button');more.id=moreId;more.className='btn btn-light load-more-products';more.type='button';grid.insertAdjacentElement('afterend',more);}
+ more.hidden=items.length<=visible.length;
+ more.textContent='Show more listings ('+Math.min(items.length-visible.length,24)+' more)';
+ more.onclick=()=>{marketplacePageSize+=24;renderProductCards(filteredMarketplaceProducts)};
 }
 async function openProductDetails(productId){
  const product=marketplaceProducts.find(p=>p.id===productId);
@@ -449,7 +456,7 @@ function applyMarketplaceFilters(){
  const term=($('#searchInput').value||'').trim().toLowerCase(),category=$('#categoryFilter').value,region=$('#regionFilter').value,district=$('#districtFilter').value,locality=($('#localityFilter').value||'').toLowerCase(),village=($('#villageFilter').value||'').trim().toLowerCase();
  const knownCategories=categories.filter(c=>c!=='Other');
  const found=marketplaceProducts.filter(p=>{const hay=[p.name,p.description,p.category,p.sellerName,p.businessName,p.subCounty,p.settlement,p.localAreaName,p.village,p.town,p.district,p.region].join(' ').toLowerCase();const categoryMatch=!category||(category==='Other'?(p.category==='Other'||!knownCategories.includes(p.category)):p.category===category);const localOptions=[p.subCounty,p.settlement,p.localAreaName].filter(Boolean).map(v=>String(v).toLowerCase());const villageValue=[p.village,p.town].filter(Boolean).join(' ').toLowerCase();return (!term||hay.includes(term))&&categoryMatch&&(!region||p.region===region)&&(!district||p.district===district)&&(!locality||localOptions.includes(locality))&&(!village||villageValue.includes(village));});
- renderProductCards(sortMarketplaceProducts(found));syncCategoryTiles();
+ filteredMarketplaceProducts=sortMarketplaceProducts(found);marketplacePageSize=24;renderProductCards(filteredMarketplaceProducts);syncCategoryTiles();
 }
 async function loadPublicBusinesses(){
  const grid=$('#businessDirectoryGrid');if(!grid)return;
@@ -482,7 +489,14 @@ async function loadAdvertisements(){
 let marketplaceFallbackTimer=null;
 async function fetchPublicProducts(){const response=await fetch('/.netlify/functions/business',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list_public_products'})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Could not load public product listings.');return Array.isArray(data.products)?data.products:[];}
 async function refreshPublicProductsFallback(){try{const products=await fetchPublicProducts();marketplaceProducts=sortMarketplaceProducts(products);applyMarketplaceFilters();setFeedStatus(marketplaceProducts.length.toLocaleString()+' PUBLIC LISTING'+(marketplaceProducts.length===1?'':'S')+' · SYNCED');}catch(error){console.warn('Public product fallback unavailable',error);setFeedStatus('LISTINGS TEMPORARILY UNAVAILABLE · RETRYING');}}
-function loadProducts(){if(unsubscribeMarketplaceProducts){unsubscribeMarketplaceProducts();unsubscribeMarketplaceProducts=null;}if(marketplaceFallbackTimer){clearInterval(marketplaceFallbackTimer);marketplaceFallbackTimer=null;}setFeedStatus('LOADING PUBLIC LISTINGS…');const grid=$('#productGrid');if(grid)grid.innerHTML='<div class="feed-loading"><span class="live-dot"></span><b>Loading products from sellers across Uganda…</b><small>Everyone can browse published listings without an account.</small></div>';try{const q=query(collection(db,'products'),where('status','==','published'));unsubscribeMarketplaceProducts=onSnapshot(q,snap=>{marketplaceProducts=sortMarketplaceProducts(snap.docs.map(d=>({...d.data(),id:d.id})));applyMarketplaceFilters();if(snap.empty)refreshPublicProductsFallback();},error=>{console.warn('Realtime public product feed unavailable; switching to server feed',error);refreshPublicProductsFallback();marketplaceFallbackTimer=setInterval(refreshPublicProductsFallback,20000);});}catch(error){console.warn('Realtime product feed could not start; using server feed',error);refreshPublicProductsFallback();marketplaceFallbackTimer=setInterval(refreshPublicProductsFallback,20000);}}
+function loadProducts(){
+ if(unsubscribeMarketplaceProducts){unsubscribeMarketplaceProducts();unsubscribeMarketplaceProducts=null;}
+ if(marketplaceFallbackTimer){clearInterval(marketplaceFallbackTimer);marketplaceFallbackTimer=null;}
+ setFeedStatus('LOADING VERIFIED PUBLIC LISTINGS…');
+ const grid=$('#productGrid');if(grid)grid.innerHTML='<div class="feed-loading"><span class="live-dot"></span><b>Loading verified products…</b><small>Everyone can browse published listings without an account.</small></div>';
+ refreshPublicProductsFallback();
+ marketplaceFallbackTimer=setInterval(()=>{if(document.visibilityState==='visible')refreshPublicProductsFallback()},60000);
+}
 function renderCategories(){const select=$('#categoryFilter');select.innerHTML='<option value="">All categories</option>'+categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');const box=$('#categoryTiles');if(box)box.innerHTML=categories.map((name,index)=>`<button class="category-tile category-tone-${index%6}" type="button" data-category="${esc(name)}" aria-pressed="false"><span class="category-tile-icon">${icons[index]||'✦'}</span><span>${esc(name)}</span><b>↗</b></button>`).join('');box?.querySelectorAll('[data-category]').forEach(button=>button.addEventListener('click',()=>{$('#categoryFilter').value=button.dataset.category;applyMarketplaceFilters();$('#latestProducts')?.scrollIntoView({behavior:'smooth',block:'start'});}));syncCategoryTiles();}
 function syncCategoryTiles(){const selected=$('#categoryFilter')?.value||'';$('#categoryTiles')?.querySelectorAll('[data-category]').forEach(button=>{const active=button.dataset.category===selected;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});}
 async function isOwner(user){
