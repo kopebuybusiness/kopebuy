@@ -4,11 +4,11 @@ import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, o
 import { firebaseConfig } from './firebase-config.js';
 import { ugandaLocations, refugeeSettlements } from './locations-uganda.js';
 const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
-const $=s=>document.querySelector(s); let modalHistory=[]; let marketplaceProducts=[]; let filteredMarketplaceProducts=[]; let marketplacePageSize=24; let unsubscribeMarketplaceProducts=null; let activeDeskSection='sales'; let deskRecords=[]; const categories=['Electronics & Phones','Fashion & Clothing','Food & Groceries','Furniture & Home','Beauty & Cosmetics','Agriculture & Farm Products','Vehicles & Spare Parts','Building Materials','Property & Rentals','Restaurants & Food Services','Education & Services','Jobs & Opportunities','Other'];
+const $=s=>document.querySelector(s); let modalHistory=[]; let sellerActivityPollTimer=null; let sellerOrdersLoaded=false; let sellerEnquiriesLoaded=false; let marketplaceProducts=[]; let filteredMarketplaceProducts=[]; let marketplacePageSize=24; let unsubscribeMarketplaceProducts=null; let activeDeskSection='sales'; let deskRecords=[]; const categories=['Electronics & Phones','Fashion & Clothing','Food & Groceries','Furniture & Home','Beauty & Cosmetics','Agriculture & Farm Products','Vehicles & Spare Parts','Building Materials','Property & Rentals','Restaurants & Food Services','Education & Services','Jobs & Opportunities','Other'];
 const icons=['▣','✦','◉','⌂','✿','♧','⌁','▤','⌂','♨','▧','↗','＋'];
 function showToast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3600)}
 function openModal(html){const content=$('#modalContent');if(!$('#modalBackdrop').classList.contains('hidden')&&content.childNodes.length){const previous=document.createDocumentFragment();while(content.firstChild)previous.appendChild(content.firstChild);modalHistory.push(previous);}content.innerHTML=html;$('#modalBackdrop').classList.remove('hidden');$('#accountMenu').classList.add('hidden');const close=$('#modalClose');if(close)close.setAttribute('aria-label',modalHistory.length?'Go back':'Close');}
-function closeModal(){const content=$('#modalContent');if(modalHistory.length){content.replaceChildren(modalHistory.pop());const close=$('#modalClose');if(close)close.setAttribute('aria-label',modalHistory.length?'Go back':'Close');return;}$('#modalBackdrop').classList.add('hidden');content.replaceChildren();}
+function closeModal(){const content=$('#modalContent');if(modalHistory.length){content.replaceChildren(modalHistory.pop());const close=$('#modalClose');if(close)close.setAttribute('aria-label',modalHistory.length?'Go back':'Close');return;}$('#modalBackdrop').classList.add('hidden');content.replaceChildren();if(sellerActivityPollTimer){clearInterval(sellerActivityPollTimer);sellerActivityPollTimer=null;}}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function timestampMillis(value){if(!value)return 0;if(typeof value.toMillis==='function')return value.toMillis();if(typeof value.toDate==='function')return value.toDate().getTime();if(value instanceof Date)return value.getTime();if(typeof value==='number')return value<1000000000000?value*1000:value;if(typeof value==='object'){const seconds=value.seconds??value._seconds;if(Number.isFinite(Number(seconds)))return Number(seconds)*1000;}const parsed=Date.parse(value);return Number.isFinite(parsed)?parsed:0;}
 function productBoosted(product,now=Date.now()){return timestampMillis(product?.boostedUntil)>now}
@@ -151,7 +151,7 @@ async function openSellerDashboard(profile){
  $('#businessDeskBtn')?.addEventListener('click',openBusinessDesk);
  $('#boostPaymentBtn')?.addEventListener('click',()=>openPromotionPayment('boost'));
  $('#advertPaymentBtn')?.addEventListener('click',()=>openPromotionPayment('advertisement'));
- if(liveProfile.membershipStatus==='active'&&liveProfile.sellerStatus==='approved'){loadSellerPromotionRequests();loadSellerProducts();loadSellerOrders();loadBusinessEnquiries();}
+ if(liveProfile.membershipStatus==='active'&&liveProfile.sellerStatus==='approved'){loadSellerPromotionRequests();loadSellerProducts();loadSellerOrders();loadBusinessEnquiries();if(sellerActivityPollTimer)clearInterval(sellerActivityPollTimer);sellerActivityPollTimer=setInterval(()=>{loadSellerOrders();loadBusinessEnquiries()},30000);}
  $('#ordersBtn')?.addEventListener('click',loadSellerOrders);
  $('#enquiriesBtn')?.addEventListener('click',loadBusinessEnquiries);
  $('#businessContentBtn')?.addEventListener('click',()=>openBusinessContent(liveProfile));
@@ -162,7 +162,8 @@ async function loadBusinessEnquiries(){
  try{
   const data=await businessRequest({action:'list_business_enquiries'}),rows=data.enquiries||[];
   const fresh=rows.filter(x=>!seenBusinessEnquiryIds.has(x.id));rows.forEach(x=>seenBusinessEnquiryIds.add(x.id));
-  if(fresh.length)showToast(fresh.length+' new organisation enquiry'+(fresh.length===1?'':'ies')+' received.');
+  if(sellerEnquiriesLoaded&&fresh.length)showToast(fresh.length+' new organisation enquiry'+(fresh.length===1?'':'ies')+' received.');
+  sellerEnquiriesLoaded=true;
   box.innerHTML=rows.length?rows.map(x=>'<article class="desk-record seller-order-card"><div><b>'+esc(x.subject||'Customer enquiry')+'</b><small>'+esc(x.customerName)+' · '+esc(x.customerPhone)+' · '+esc(x.createdAt?new Date(x.createdAt).toLocaleString():'')+'</small><small>'+esc(x.customerEmail||'No email provided')+' · '+esc(x.location||'Location not provided')+'</small><p>'+esc(x.message||'')+'</p></div><div><span class="admin-status '+(x.status==='new'?'warn':'')+'">'+esc(x.status||'new')+'</span><small><a href="tel:+'+esc(x.customerPhone||'')+'">Call customer</a></small><div class="admin-actions">'+(x.status==='new'?'<button class="btn btn-primary" data-enquiry-status="contacted" data-enquiry-id="'+esc(x.id)+'">Mark contacted</button>':'')+(x.status==='contacted'?'<button class="btn btn-light" data-enquiry-status="in_progress" data-enquiry-id="'+esc(x.id)+'">In progress</button>':'')+(x.status!=='resolved'&&x.status!=='closed'?'<button class="btn btn-light" data-enquiry-status="resolved" data-enquiry-id="'+esc(x.id)+'">Resolve</button>':'')+'</div></div></article>').join(''):'<div class="form-note">No enquiries received yet. Messages from your public business page will appear here.</div>';
   box.querySelectorAll('[data-enquiry-status]').forEach(button=>button.onclick=async()=>{button.disabled=true;try{await businessRequest({action:'update_enquiry_status',enquiryId:button.dataset.enquiryId,status:button.dataset.enquiryStatus});showToast('Enquiry updated.');await loadBusinessEnquiries()}catch(e){showToast(friendlyError(e));button.disabled=false}});
  }catch(error){box.textContent='Could not load enquiries: '+friendlyError(error)}
@@ -174,6 +175,7 @@ async function loadSellerOrders(){
   const data=await businessRequest({action:'list_seller_orders'}),orders=data.orders||[];
   const newOrders=orders.filter(o=>!seenSellerOrderIds.has(o.id));orders.forEach(o=>seenSellerOrderIds.add(o.id));
   if(newOrders.length)showToast(newOrders.length+' new customer order'+(newOrders.length===1?'':'s')+' received.');
+  sellerOrdersLoaded=true;
   box.innerHTML=orders.length?orders.map(o=>{
    const actions=o.status==='pending'?'<button class="btn btn-primary" data-order-status="accepted" data-order-id="'+esc(o.id)+'">Accept</button><button class="btn btn-light" data-order-status="rejected" data-order-id="'+esc(o.id)+'">Reject</button>':
     o.status==='accepted'?'<button class="btn btn-primary" data-order-status="preparing" data-order-id="'+esc(o.id)+'">Start preparing</button>':
