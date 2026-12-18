@@ -283,3 +283,8 @@ body.admin-page:before{content:"";position:fixed;inset:0;z-index:-1;pointer-even
  .business-page-logo{margin-bottom:12px}
  .business-page-section{padding:18px}
 }
+
+
+.product-seller-meta{display:flex;align-items:center;gap:7px;margin:8px 0 10px;color:#68748d;font-size:10px;font-weight:700;min-width:0}
+.product-seller-meta>img,.product-seller-placeholder{width:23px;height:23px;flex:0 0 23px;object-fit:cover;border-radius:50%;background:#efedff;display:grid;place-items:center;color:#6654dc;font:800 11px Manrope,sans-serif}
+.product-seller-meta>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
