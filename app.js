@@ -147,6 +147,46 @@ async function openSellerDashboard(profile){
  };
  $('#myStatusBtn').onclick=async()=>{const a=await getDoc(doc(db,'sellerApplications','app_'+auth.currentUser.uid));openModal(statusView(a.exists()?a.data():{}));$('#statusDone').onclick=closeModal};
 }
+let seenSellerOrderIds=new Set();
+async function loadSellerOrders(){
+ const box=$('#sellerOrders');if(!box||!auth.currentUser)return;
+ try{
+  const data=await businessRequest({action:'list_seller_orders'}),orders=data.orders||[];
+  const newOrders=orders.filter(o=>!seenSellerOrderIds.has(o.id));orders.forEach(o=>seenSellerOrderIds.add(o.id));
+  if(newOrders.length)showToast(newOrders.length+' new customer order'+(newOrders.length===1?'':'s')+' received.');
+  box.innerHTML=orders.length?orders.map(o=>{
+   const actions=o.status==='pending'?'<button class="btn btn-primary" data-order-status="accepted" data-order-id="'+esc(o.id)+'">Accept</button><button class="btn btn-light" data-order-status="rejected" data-order-id="'+esc(o.id)+'">Reject</button>':
+    o.status==='accepted'?'<button class="btn btn-primary" data-order-status="preparing" data-order-id="'+esc(o.id)+'">Start preparing</button>':
+    o.status==='preparing'?'<button class="btn btn-primary" data-order-status="ready" data-order-id="'+esc(o.id)+'">Mark ready</button>':
+    o.status==='ready'?'<button class="btn btn-primary" data-order-status="completed" data-order-id="'+esc(o.id)+'">Complete order</button>':'';
+   return '<article class="desk-record seller-order-card"><div><b>'+esc(o.productName)+' × '+Number(o.quantity||1)+'</b><small>'+esc(o.customerName)+' · '+esc(o.customerPhone)+' · '+esc(o.createdAt?new Date(o.createdAt).toLocaleString():'')+'</small><small>Deliver / collect: '+esc(o.deliveryLocation||'Not provided')+'</small>'+(o.notes?'<small>Instructions: '+esc(o.notes)+'</small>':'')+'</div><div><span class="admin-status '+(o.status==='pending'?'warn':'')+'">'+esc(o.status||'pending')+'</span><small>Subtotal UGX '+Number(o.subtotal||0).toLocaleString()+' · Fee UGX '+Number(o.serviceFee||0).toLocaleString()+'</small><b>Total UGX '+Number(o.total||0).toLocaleString()+'</b><div class="admin-actions">'+actions+'</div></div></article>';
+  }).join(''):'<div class="form-note">No customer orders have arrived yet. New orders will appear here.</div>';
+  box.querySelectorAll('[data-order-status]').forEach(button=>button.onclick=async()=>{button.disabled=true;try{await businessRequest({action:'update_order_status',orderId:button.dataset.orderId,status:button.dataset.orderStatus});showToast('Order status updated.');await loadSellerOrders()}catch(e){showToast(friendlyError(e));button.disabled=false}});
+ }catch(error){box.textContent='Could not load customer orders: '+friendlyError(error)}
+}
+async function openBusinessContent(profile){
+ const accountType=profile.accountType||'business';
+ const kinds=accountType==='school'?[['programme','Programme'],['service','School service']]:
+ accountType==='hospital'?[['department','Department'],['service','Healthcare service']]:
+ accountType==='church'?[['event','Event'],['ministry','Ministry'],['announcement','Announcement']]:
+ accountType==='ngo'?[['programme','Programme'],['project','Project']]:
+ accountType==='factory'?[['wholesale','Wholesale information'],['service','Manufacturing service']]:
+ accountType==='restaurant'?[['service','Dining / delivery information'],['announcement','Announcement']]:
+ [['service','Service'],['event','Event'],['announcement','Announcement']];
+ const title=({school:'Programmes & admissions',hospital:'Departments & services',church:'Events & ministries',ngo:'Projects & programmes',factory:'Wholesale information',restaurant:'Restaurant information',hotel:'Hotel services'})[accountType]||'Business services';
+ openModal('<div class="modal-kicker">BUSINESS MANAGEMENT</div><h2>'+esc(title)+'</h2><p class="modal-sub">Publish information customers can view on your public KopeBuy business page.</p><button class="btn btn-primary full" id="addBusinessContent">＋ Add new information</button><div id="businessContentList" class="mini-list"><div class="admin-empty">Loading…</div></div>');
+ const list=$('#businessContentList');
+ const render=async()=>{try{const data=await businessRequest({action:'list_business_content'}),items=data.items||[];list.innerHTML=items.length?items.map(x=>'<article class="desk-record"><div><small>'+esc(kinds.find(k=>k[0]===x.kind)?.[1]||x.kind)+'</small><b>'+esc(x.title)+'</b><small>'+esc(x.description)+'</small></div><div class="admin-actions"><button class="btn btn-light" data-content-edit="'+esc(x.id)+'">Edit</button><button class="btn btn-light" data-content-delete="'+esc(x.id)+'">Delete</button></div></article>').join(''):'<div class="form-note">Nothing published yet. Add your first item above.</div>';
+ list.querySelectorAll('[data-content-edit]').forEach(b=>b.onclick=()=>edit(items.find(x=>x.id===b.dataset.contentEdit)));
+ list.querySelectorAll('[data-content-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this public information item?'))return;try{await businessRequest({action:'delete_business_content',id:b.dataset.contentDelete});await render();showToast('Business information removed.')}catch(e){showToast(friendlyError(e))}});
+ }catch(e){list.textContent='Could not load content: '+friendlyError(e)}};
+ const edit=item=>{
+  openModal('<div class="modal-kicker">PUBLIC BUSINESS INFORMATION</div><h2>'+(item?'Edit information':'Add information')+'</h2><form id="businessContentForm"><label>Type<select name="kind">'+kinds.map(k=>'<option value="'+k[0]+'" '+(item?.kind===k[0]?'selected':'')+'>'+esc(k[1])+'</option>').join('')+'</select></label><label>Title<input name="title" required maxlength="120" value="'+esc(item?.title||'')+'" placeholder="Enter a clear title"></label><label>Description<textarea name="description" rows="5" maxlength="1200" required placeholder="Explain this service, programme, department or event">'+esc(item?.description||'')+'</textarea></label><button class="btn btn-primary full" type="submit">Publish information</button></form>');
+  $('#businessContentForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),button=e.target.querySelector('button');button.disabled=true;try{await businessRequest({action:'save_business_content',id:item?.id||'',item:{kind:f.get('kind'),title:f.get('title'),description:f.get('description')}});showToast('Information published.');openBusinessContent(profile)}catch(err){showToast(friendlyError(err));button.disabled=false}};
+ };
+ $('#addBusinessContent').onclick=()=>edit(null);
+ await render();
+}
 async function editBusinessProfile(profile){
  const p={...profile};
  openModal('<div class="modal-kicker">BUSINESS PROFILE</div><h2>Edit business information</h2><p class="modal-sub">Update the details customers see on your KopeBuy business page. Your logo and workplace image are optional.</p><form id="businessProfileForm"><label>Business / organisation name<input name="businessName" maxlength="120" required value="'+esc(p.businessName||'')+'"></label><label>Account type<select name="accountType">'+[['individual','Individual seller'],['business','Business / Shop'],['restaurant','Restaurant / Food service'],['school','School / Education'],['hospital','Hospital / Healthcare'],['church','Church / Religious institution'],['ngo','NGO / Organisation'],['factory','Factory / Manufacturer'],['hotel','Hotel / Accommodation'],['professional','Professional services'],['transport','Transport / Logistics']].map(([v,l])=>'<option value="'+v+'" '+((p.accountType||'business')===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>WhatsApp number<input name="whatsappNumber" required value="'+esc(p.whatsappNumber||'')+'"></label><label>Phone number<input name="phone" value="'+esc(p.phone||'')+'"></label><label>Business description<textarea name="description" rows="4" maxlength="1200">'+esc(p.description||'')+'</textarea></label><label>Business logo / profile image<input name="logoFile" type="file" accept="image/*"></label><label>Workplace / cover photo<input name="coverFile" type="file" accept="image/*"></label><div class="form-note">Current logo: '+(p.logoUrl?'<a href="'+esc(p.logoUrl)+'" target="_blank" rel="noopener">View logo</a>':'Not uploaded')+' · Workplace photo: '+(p.coverImageUrl?'<a href="'+esc(p.coverImageUrl)+'" target="_blank" rel="noopener">View photo</a>':'Not uploaded')+'</div><button class="btn btn-primary full" type="submit">Save business information</button></form>');
