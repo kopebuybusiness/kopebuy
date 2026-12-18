@@ -31,8 +31,8 @@ async function init(){
   const description=(b.description||'Discover products and services from '+name+' on KopeBuy.').slice(0,155);
   document.querySelector('meta[name="description"]').content=description;
   document.querySelector('meta[property="og:title"]')?.setAttribute('content',document.title);
-  const ld={ '@context':'https://schema.org','@type':b.accountType==='restaurant'?'Restaurant':'LocalBusiness',name,description,telephone:b.phone||b.whatsappNumber||'',image:[b.logoUrl,b.coverImageUrl].filter(Boolean),address:{'@type':'PostalAddress',addressLocality:b.district||'',addressRegion:b.region||'',addressCountry:'UG'},url:location.href};
-  const script=document.createElement('script');script.type='application/ld+json';script.textContent=JSON.stringify(ld);document.head.appendChild(script);
+  const ld={ '@context':'https://schema.org','@type':b.accountType==='restaurant'?'Restaurant':'LocalBusiness',name,description,telephone:b.phone||b.whatsappNumber||'',image:[b.logoUrl,b.coverImageUrl].filter(Boolean),address:{'@type':'PostalAddress',addressLocality:b.district||'',addressRegion:b.region||'',addressCountry:'UG'},url:window.location.href};
+  const script=document.createElement('script');script.type='application/ld+json';script.textContent=JSON.stringify(ld);document.head.appendChild(script);const canonical=document.querySelector('link[rel=canonical]');if(canonical)canonical.href=window.location.href;const og=document.querySelector('meta[property="og:title"]');if(og)og.content=document.title;const ogDescription=document.querySelector('meta[property="og:description"]');if(ogDescription)ogDescription.content=description;
   const wa=phoneNumber(b.whatsappNumber||b.phone),valid=/^256[0-9]{9}$/.test(wa);
   $('#businessPageState').innerHTML=(b.coverImageUrl?'<img class="business-page-cover" src="'+esc(imageUrl(b.coverImageUrl,1400))+'" alt="'+esc(name)+' workplace">':'')+
    '<section class="business-page-hero">'+(b.logoUrl?'<img class="business-page-logo" src="'+esc(imageUrl(b.logoUrl,320))+'" alt="'+esc(name)+' logo">':'<div class="business-page-logo business-directory-placeholder">K</div>')+
