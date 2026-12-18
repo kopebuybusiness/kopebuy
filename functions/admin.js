@@ -41,15 +41,44 @@ exports.handler = async event => {
     if (data.action === 'whoami') return reply(200, { isOwner: true, email: decoded.email });
 
     if (data.action === 'overview') {
-      const [apps, sellers, products] = await Promise.all([
+      const [apps,sellers,products,ads,payments,buyers,orders,activity]=await Promise.all([
         db.collection('sellerApplications').limit(500).get(),
-        db.collection('users').where('role', '==', 'seller').limit(500).get(),
-        db.collection('products').limit(500).get()
+        db.collection('users').where('role','==','seller').limit(500).get(),
+        db.collection('products').limit(500).get(),
+        db.collection('advertisements').limit(250).get(),
+        db.collection('sellerPayments').limit(250).get(),
+        db.collection('users').where('role','==','buyer').limit(500).get(),
+        db.collection('orders').limit(300).get(),
+        db.collection('loginActivity').orderBy('createdAt','desc').limit(200).get()
       ]);
-      const pending = apps.docs.filter(d => ['pending_payment','payment_submitted'].includes(d.data().status)).length;
-      const published = products.docs.filter(d => d.data().status === 'published').length;
-      const suspended = sellers.docs.filter(d => d.data().accountStatus === 'suspended').length;
-      return reply(200, { metrics: { applications: apps.size, pendingApplications: pending, sellers: sellers.size, suspendedSellers: suspended, products: products.size, publishedProducts: published } });
+      const now=Date.now(),since=now-30*24*60*60*1000;
+      const pendingApplications=apps.docs.filter(x=>['pending_payment','payment_submitted','pending_verification'].includes(x.data().status)).length;
+      const publishedProducts=products.docs.filter(x=>x.data().status==='published').length;
+      const hiddenProducts=products.docs.filter(x=>x.data().status!=='published').length;
+      const activeMembers=sellers.docs.filter(x=>x.data().sellerStatus==='approved'&&x.data().membershipStatus==='active'&&x.data().accountStatus!=='suspended').length;
+      const suspended=sellers.docs.filter(x=>x.data().accountStatus==='suspended').length;
+      const boosted=products.docs.filter(x=>{const v=x.data().boostedUntil;return v&&typeof v.toMillis==='function'&&v.toMillis()>now}).length;
+      const activeAds=ads.docs.filter(x=>{const a=x.data(),v=a.expiresAt;return a.status==='approved'&&v&&typeof v.toMillis==='function'&&v.toMillis()>now}).length;
+      const waitingPromotions=payments.docs.filter(x=>x.data().status==='payment_submitted').length;
+      const waitingOrders=orders.docs.filter(x=>['pending','awaiting_seller'].includes(x.data().status)).length;
+      const recentActivity=activity.docs.filter(x=>{const v=x.data().createdAt;return v&&v.toMillis&&v.toMillis()>=since;});
+      const successLogins=recentActivity.filter(x=>x.data().success===true).length;
+      const failedLogins=recentActivity.filter(x=>x.data().success===false).length;
+      const categories=new Set(products.docs.map(x=>String(x.data().category||'').trim()).filter(Boolean));
+      const orgTypes=new Set(sellers.docs.map(x=>String(x.data().accountType||'')).filter(x=>x&&x!=='individual'&&x!=='business'));
+      return reply(200,{metrics:{
+        sellers:sellers.size,activeMembers,pendingApplications,suspendedSellers:suspended,
+        products:products.size,publishedProducts,hiddenProducts,boostedProducts:boosted,
+        productCategories:categories.size,organisationTypes:orgTypes.size,
+        buyerAccounts:buyers.size,activeAdvertisements:activeAds,pendingPromotionPayments:waitingPromotions,
+        customerOrders:orders.size,pendingOrders:waitingOrders,loginAttempts30Days:recentActivity.length,
+        successfulLogins30Days:successLogins,failedLogins30Days:failedLogins,applications:apps.size
+      }});
+    }
+
+    if(data.action==='login_activity'){
+      const snap=await db.collection('loginActivity').orderBy('createdAt','desc').limit(150).get();
+      return reply(200,{activity:snap.docs.map(d=>{const x=d.data();return {id:d.id,email:text(x.email,180),success:x.success===true,reasonCode:text(x.reasonCode,60),device:text(x.device,20),platform:text(x.platform,30),browser:text(x.browser,30),createdAt:stamp(x.createdAt)}})});
     }
 
     if (data.action === 'list') {
