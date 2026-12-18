@@ -226,3 +226,60 @@ body.admin-page:before{content:"";position:fixed;inset:0;z-index:-1;pointer-even
 .search-wrap{margin-top:34px;transform:none}
 .category-browser{margin-top:24px}
 @media(max-width:760px){.desktop-nav{gap:12px}.desktop-nav a{font-size:11px}.site-header{gap:10px}.header-actions .btn{padding:10px 11px;font-size:10px}}
+
+
+/* KopeBuy business profiles, verified-member checkout and responsive listings */
+.membership-lock{margin:18px 0;padding:19px;border:1px solid #f0d9aa;border-radius:15px;background:#fff8e9}
+.membership-lock h3{margin:0 0 7px;color:#79521b;font:800 16px Manrope,sans-serif}
+.membership-lock p{margin:0 0 14px;color:#745f40;font-size:12px;line-height:1.65}
+.load-more-products{display:flex;margin:24px auto 0;min-width:170px}
+.businesses-section{padding-top:30px}
+.business-directory-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.business-directory-card{display:flex;align-items:center;gap:13px;min-width:0;padding:15px;border:1px solid #e7eaf3;border-radius:16px;background:#fff;box-shadow:0 9px 24px #18233b08;transition:transform .2s,box-shadow .2s}
+.business-directory-card:hover{transform:translateY(-3px);box-shadow:0 16px 34px #18233b14}
+.business-directory-card>img,.business-directory-placeholder{width:54px;height:54px;flex:0 0 54px;object-fit:cover;border-radius:14px;background:linear-gradient(135deg,#e9e6ff,#dffaf4)}
+.business-directory-card>span:not(.business-directory-placeholder){display:grid;gap:4px;min-width:0;flex:1}
+.business-directory-card b{font:800 13px Manrope,sans-serif;overflow-wrap:anywhere}
+.business-directory-card small{font-size:10px;color:#7c879e;line-height:1.4}
+.business-directory-card>strong{font-size:10px;color:#6654df;white-space:nowrap}
+.business-directory-placeholder{display:grid;place-items:center;color:#6453d4;font:800 24px Manrope,sans-serif}
+.business-page-main{max-width:1100px;margin:30px auto 65px;padding:0 5%}
+.business-page-cover{display:block;width:100%;max-height:330px;object-fit:cover;border-radius:24px 24px 0 0}
+.business-page-hero{display:flex;align-items:flex-start;gap:22px;padding:28px;border:1px solid #e7e9f3;border-radius:22px;background:#fff;box-shadow:0 18px 50px #18233b0d}
+.business-page-logo{width:100px;height:100px;flex:0 0 100px;object-fit:cover;border-radius:22px;border:1px solid #e9eaf2;background:#f5f5fc}
+.business-page-hero h1{font:800 clamp(25px,4vw,38px)/1.1 Manrope,sans-serif;letter-spacing:-1.3px;margin:8px 0}
+.business-page-hero p{font-size:13px;line-height:1.75;color:#707b92}
+.business-page-meta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;color:#6d7891;font-size:11px}
+.business-page-meta span{padding:7px 10px;border-radius:30px;background:#f4f4fc}
+.business-page-section{margin-top:30px;padding:26px;border:1px solid #e7e9f3;border-radius:20px;background:#fff}
+.business-page-section h2{font:800 22px Manrope,sans-serif;margin:8px 0 20px}
+.business-content-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:20px 0}
+.business-content-grid article{padding:17px;border:1px solid #e8eaf3;border-radius:14px;background:linear-gradient(140deg,#fff,#f8faff)}
+.business-content-grid article small{display:block;margin-bottom:8px;color:#7160dc;font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:.8px}
+.business-content-grid article b,.business-content-grid article h3{display:block;margin:0 0 8px;font:800 14px Manrope,sans-serif}
+.business-content-grid article p{margin:0;font-size:12px;line-height:1.7;color:#707b92;white-space:pre-wrap}
+.business-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.business-product-card{overflow:hidden;border:1px solid #e8eaf3;border-radius:16px;background:#fff}
+.business-product-card>img,.business-product-placeholder{display:grid;width:100%;height:165px;object-fit:cover;place-items:center;background:linear-gradient(130deg,#eeecff,#e3faf5);color:#6d5bdf;font:800 36px Manrope}
+.business-product-card>div:last-child{padding:14px}
+.business-product-card small{color:#7765df;font-size:9px;font-weight:800}
+.business-product-card h3{font:800 14px Manrope;margin:6px 0}
+.business-product-card p{font-size:11px;line-height:1.6;color:#77829a;min-height:40px}
+.business-logo-large{width:66px;height:66px;object-fit:cover;border-radius:17px;float:right;margin:0 0 10px 14px}
+.business-cover-large{width:100%;max-height:220px;object-fit:cover;border-radius:15px;margin-bottom:15px}
+.seller-order-card{align-items:flex-start}
+.seller-order-card>div:last-child{min-width:180px}
+@media(max-width:760px){
+ .business-directory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .business-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .business-page-hero{padding:20px;gap:14px}
+ .business-page-logo{width:72px;height:72px;flex-basis:72px}
+ .business-content-grid{grid-template-columns:1fr}
+}
+@media(max-width:480px){
+ .business-directory-grid,.business-product-grid{grid-template-columns:1fr}
+ .business-directory-card>strong{font-size:9px}
+ .business-page-hero{display:block}
+ .business-page-logo{margin-bottom:12px}
+ .business-page-section{padding:18px}
+}
