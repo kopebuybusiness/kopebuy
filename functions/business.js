@@ -182,10 +182,12 @@ exports.handler = async event => {
  return reply(401,{error:'Sign in first.'});
     const decoded=await admin.auth().verifyIdToken(token);
     const profileSnap=await db.collection('users').doc(decoded.uid).get();
-    if (!profileSnap.exists || profileSnap.data().role!=='seller') return reply(403,{error:'Seller account access required.'});
-    if (profileSnap.data().accountStatus==='suspended') return reply(403,{error:'This seller account is currently suspended. Contact KopeBuy support.'});
-    if (profileSnap.data().sellerStatus==='rejected') return reply(403,{error:'Your seller application was rejected. Contact KopeBuy support before publishing or managing listings.'});
-    const membershipApproved=profileSnap.data().sellerStatus==='approved'&&profileSnap.data().membershipStatus==='active';
+    const sellerProfile=profileSnap.exists?profileSnap.data()||{}:{};
+    const pendingSellerApplication=sellerProfile.role==='buyer'&&Boolean(sellerProfile.sellerApplicationId);
+    if (!profileSnap.exists || (sellerProfile.role!=='seller'&&!pendingSellerApplication)) return reply(403,{error:'Seller account access required.'});
+    if (sellerProfile.accountStatus==='suspended') return reply(403,{error:'This seller account is currently suspended. Contact KopeBuy support.'});
+    if (sellerProfile.sellerStatus==='rejected') return reply(403,{error:'Your seller application was rejected. Contact KopeBuy support before publishing or managing listings.'});
+    const membershipApproved=sellerProfile.role==='seller'&&sellerProfile.sellerStatus==='approved'&&sellerProfile.membershipStatus==='active';
     if(!membershipApproved&&!['update_business_profile','submit_membership_payment'].includes(data.action))return reply(403,{error:'Your UGX 54,000 six-month seller membership must be verified and approved before you can publish products or use seller tools.'});
     if(data.action==='submit_membership_payment'){
       if(membershipApproved)return reply(409,{error:'Your seller membership is already active.'});
