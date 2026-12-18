@@ -83,6 +83,33 @@ exports.handler = async event => {
       });
       return reply(200,{products,count:products.length,updatedAt:new Date().toISOString()});
     }
+    if(data.action==='place_order'){
+      const productId=text(data.productId,150),customerName=text(data.customerName,120),customerPhone=text(data.customerPhone,40).replace(/[^0-9]/g,''),deliveryLocation=text(data.deliveryLocation,300),notes=text(data.notes,600);
+      const quantity=Number(data.quantity);
+      if(!/^[A-Za-z0-9_-]{1,150}$/.test(productId))return reply(400,{error:'Choose a valid product.'});
+      if(!customerName||!/^256[0-9]{9}$/.test(customerPhone)||!deliveryLocation||!Number.isInteger(quantity)||quantity<1||quantity>100) return reply(400,{error:'Enter your name, a valid Uganda phone number, delivery / collection location and quantity (1–100).'});
+      const productRef=db.collection('products').doc(productId),productSnap=await productRef.get();
+      if(!productSnap.exists||productSnap.data().status!=='published')return reply(404,{error:'This product is no longer available.'});
+      const product=productSnap.data(),sellerUid=text(product.sellerUid,128);
+      const sellerSnap=await db.collection('users').doc(sellerUid).get();
+      if(!sellerSnap.exists||sellerSnap.data().role!=='seller'||sellerSnap.data().sellerStatus!=='approved'||sellerSnap.data().membershipStatus!=='active'||sellerSnap.data().accountStatus==='suspended')return reply(409,{error:'This seller is not currently accepting orders.'});
+      const unitPrice=Number(product.price||0);
+      if(!Number.isFinite(unitPrice)||unitPrice<0)return reply(400,{error:'This product has an invalid price.'});
+      const subtotal=unitPrice*quantity,food=String(sellerSnap.data().accountType||'')==='restaurant'||/food|restaurant/i.test(String(product.category||''));
+      const serviceFee=food&&subtotal<5000?200:0;
+      const ref=db.collection('orders').doc();
+      await ref.set({
+        sellerUid, sellerName:text(sellerSnap.data().businessName||sellerSnap.data().name,120),
+        productId,productName:text(product.name,120),productImage:text(product.imageUrl,1200),
+        quantity,unitPrice,subtotal,serviceFee,total:subtotal+serviceFee,isFoodOrder:food,
+        customerName,customerPhone,deliveryLocation,notes,
+        status:'pending',paymentStatus:'not_integrated',
+        paymentNote:'Online MTN / Airtel checkout is not connected yet. Arrange payment with the seller after they respond.',
+        createdAt:admin.firestore.FieldValue.serverTimestamp(),updatedAt:admin.firestore.FieldValue.serverTimestamp()
+      });
+      return reply(200,{success:true,orderId:ref.id,subtotal,serviceFee,total:subtotal+serviceFee,status:'pending',paymentStatus:'not_integrated'});
+    }
+
     if (data.action === 'public_seller_storefront') {
       const sellerUid = text(data.sellerUid, 128);
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(sellerUid)) return reply(400, { error: 'Invalid seller reference.' });
@@ -90,7 +117,7 @@ exports.handler = async event => {
       if (!sellerSnap.exists || sellerSnap.data().role !== 'seller') return reply(404, { error: 'Seller profile not found.' });
       const s = sellerSnap.data();
       if(s.sellerStatus!=='approved'||s.membershipStatus!=='active'||s.accountStatus==='suspended')return reply(404,{error:'This business profile is not currently public.'});
-      const productSnap = await db.collection('products').where('sellerUid', '==', sellerUid).limit(100).get();
+      const [productSnap,contentSnap] = await Promise.all([db.collection('products').where('sellerUid', '==', sellerUid).limit(100).get(),db.collection('businessContent').where('ownerUid','==',sellerUid).where('status','==','published').limit(80).get()]);
       const products = productSnap.docs.map(d => {
         const p = d.data() || {};
         if (p.status !== 'published') return null;
@@ -116,7 +143,8 @@ exports.handler = async event => {
           settlement: text(s.settlement, 100), localAreaName: text(s.localAreaName, 120),
           village: text(s.village || s.town, 100), town: text(s.town, 100)
         },
-        products
+        products,
+        content:contentSnap.docs.map(d=>({id:d.id,...d.data(),createdAt:stamp(d.data().createdAt)}))
       });
     }
     const authHeader=event.headers.authorization||event.headers.Authorization||'';
@@ -130,6 +158,39 @@ exports.handler = async event => {
     if (profileSnap.data().sellerStatus==='rejected') return reply(403,{error:'Your seller application was rejected. Contact KopeBuy support before publishing or managing listings.'});
     const membershipApproved=profileSnap.data().sellerStatus==='approved'&&profileSnap.data().membershipStatus==='active';
     if(!membershipApproved&&!['update_business_profile'].includes(data.action))return reply(403,{error:'Your UGX 54,000 six-month seller membership must be verified and approved before you can publish products or use seller tools.'});
+    if(data.action==='list_seller_orders'){
+      const snap=await db.collection('orders').where('sellerUid','==',decoded.uid).limit(100).get();
+      const orders=snap.docs.map(d=>{const x=d.data();return {id:d.id,...x,createdAt:stamp(x.createdAt),updatedAt:stamp(x.updatedAt)}}).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+      return reply(200,{orders});
+    }
+    if(data.action==='update_order_status'){
+      const id=text(data.orderId,150),status=String(data.status||'');
+      if(!/^[A-Za-z0-9_-]{1,150}$/.test(id)||!['accepted','rejected','preparing','ready','completed','cancelled'].includes(status))return reply(400,{error:'Choose a valid order and status.'});
+      const ref=db.collection('orders').doc(id),snap=await ref.get();
+      if(!snap.exists||snap.data().sellerUid!==decoded.uid)return reply(404,{error:'Order not found for this seller.'});
+      const current=snap.data().status;
+      if(['completed','rejected','cancelled'].includes(current))return reply(409,{error:'This order is already closed.'});
+      await ref.update({status,updatedAt:admin.firestore.FieldValue.serverTimestamp(),lastStatusBy:decoded.uid});
+      return reply(200,{success:true});
+    }
+    if(data.action==='list_business_content'){
+      const snap=await db.collection('businessContent').where('ownerUid','==',decoded.uid).limit(100).get();
+      return reply(200,{items:snap.docs.map(d=>({id:d.id,...d.data(),createdAt:stamp(d.data().createdAt)})).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')))});
+    }
+    if(data.action==='save_business_content'){
+      const item=data.item||{},title=text(item.title,120),description=text(item.description,1200),kind=text(item.kind,40);
+      if(!title||!description||!['programme','department','service','event','ministry','announcement','project','wholesale'].includes(kind))return reply(400,{error:'Enter a title, description and valid content type.'});
+      const record={ownerUid:decoded.uid,accountType:text(profileSnap.data().accountType||'business',40),title,description,kind,status:'published',updatedAt:admin.firestore.FieldValue.serverTimestamp()};
+      const id=text(data.id,150);
+      if(id){if(!/^[A-Za-z0-9_-]{1,150}$/.test(id))return reply(400,{error:'Invalid content record.'});const ref=db.collection('businessContent').doc(id),snap=await ref.get();if(!snap.exists||snap.data().ownerUid!==decoded.uid)return reply(404,{error:'Content record not found.'});await ref.update(record);return reply(200,{success:true,id});}
+      record.createdAt=admin.firestore.FieldValue.serverTimestamp();const ref=await db.collection('businessContent').add(record);return reply(200,{success:true,id:ref.id});
+    }
+    if(data.action==='delete_business_content'){
+      const id=text(data.id,150);if(!/^[A-Za-z0-9_-]{1,150}$/.test(id))return reply(400,{error:'Invalid content record.'});
+      const ref=db.collection('businessContent').doc(id),snap=await ref.get();if(!snap.exists||snap.data().ownerUid!==decoded.uid)return reply(404,{error:'Content record not found.'});
+      await ref.delete();return reply(200,{success:true});
+    }
+
     if (data.action === 'activate_approved_boost') {
       const productId=text(data.productId,150);
       if(!/^[A-Za-z0-9_-]{1,150}$/.test(productId))return reply(400,{error:'Choose a valid product to boost.'});
