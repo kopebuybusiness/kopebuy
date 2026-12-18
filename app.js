@@ -44,7 +44,7 @@ function sellerDash(profile){
  if(approved&&!orgType){
   capability='<div class="dashboard-actions"><button class="btn btn-primary" id="addProductBtn">＋ '+(accountType==='restaurant'?'Add menu item':'Add product / listing')+'</button><button class="btn btn-light" id="businessDeskBtn">Business Desk</button><button class="btn btn-light" id="ordersBtn">Incoming orders</button><button class="btn btn-light" id="boostPaymentBtn">Boost a listing · UGX 20,000</button><button class="btn btn-light" id="advertPaymentBtn">Advertise · UGX 5,000</button><button class="btn btn-light" id="businessContentBtn">'+(accountType==='restaurant'?'Manage menu information':accountType==='factory'?'Manage wholesale information':'Manage business services')+'</button></div><h3 class="desk-section-title">Incoming customer orders</h3><div id="sellerOrders" class="mini-list">Loading orders…</div><h3 class="desk-section-title">Your products / menu</h3><div id="sellerProducts" class="mini-list">Loading listings…</div><h3 class="desk-section-title">Promotion payment requests</h3><div id="sellerPromotionRequests" class="mini-list">Loading payment requests…</div>';
  }else if(approved){
-  capability='<div class="dashboard-actions"><button class="btn btn-primary" id="businessContentBtn">'+(accountType==='school'?'Manage programmes & admissions':accountType==='hospital'?'Manage departments & services':accountType==='church'?'Manage events & ministries':'Manage projects & programmes')+'</button><button class="btn btn-light" id="businessDeskBtn">Business records</button><button class="btn btn-light" id="advertPaymentBtn">Advertise · UGX 5,000</button></div><p class="form-note">Your public KopeBuy page is designed for enquiries and service information. It does not force customers to use product checkout.</p>';
+  capability='<div class="dashboard-actions"><button class="btn btn-primary" id="businessContentBtn">'+(accountType==='school'?'Manage programmes & admissions':accountType==='hospital'?'Manage departments & services':accountType==='church'?'Manage events & ministries':'Manage projects & programmes')+'</button><button class="btn btn-light" id="enquiriesBtn">Incoming enquiries</button><button class="btn btn-light" id="businessDeskBtn">Business records</button><button class="btn btn-light" id="advertPaymentBtn">Advertise · UGX 5,000</button></div><h3 class="desk-section-title">Customer enquiries</h3><div id="sellerEnquiries" class="mini-list">Loading enquiries…</div><p class="form-note">Your public KopeBuy page is designed for enquiries and service information. It does not force customers to use product checkout.</p>';
  }else if(!suspended){
   capability='<div class="membership-lock"><h3>Membership approval required</h3><p>Your seller profile is saved, but publishing, orders and business tools remain locked until the UGX 54,000 six-month membership payment is verified.</p><button class="btn btn-primary" id="membershipBtn">'+(profile.sellerStatus==='payment_submitted'?'View payment status':'Pay membership & submit transaction ID')+'</button></div>';
  }
@@ -151,9 +151,21 @@ async function openSellerDashboard(profile){
  $('#businessDeskBtn')?.addEventListener('click',openBusinessDesk);
  $('#boostPaymentBtn')?.addEventListener('click',()=>openPromotionPayment('boost'));
  $('#advertPaymentBtn')?.addEventListener('click',()=>openPromotionPayment('advertisement'));
- if(liveProfile.membershipStatus==='active'&&liveProfile.sellerStatus==='approved'){loadSellerPromotionRequests();loadSellerProducts();loadSellerOrders();}
+ if(liveProfile.membershipStatus==='active'&&liveProfile.sellerStatus==='approved'){loadSellerPromotionRequests();loadSellerProducts();loadSellerOrders();loadBusinessEnquiries();}
  $('#ordersBtn')?.addEventListener('click',loadSellerOrders);
+ $('#enquiriesBtn')?.addEventListener('click',loadBusinessEnquiries);
  $('#businessContentBtn')?.addEventListener('click',()=>openBusinessContent(liveProfile));
+}
+let seenBusinessEnquiryIds=new Set();
+async function loadBusinessEnquiries(){
+ const box=$('#sellerEnquiries');if(!box||!auth.currentUser)return;
+ try{
+  const data=await businessRequest({action:'list_business_enquiries'}),rows=data.enquiries||[];
+  const fresh=rows.filter(x=>!seenBusinessEnquiryIds.has(x.id));rows.forEach(x=>seenBusinessEnquiryIds.add(x.id));
+  if(fresh.length)showToast(fresh.length+' new organisation enquiry'+(fresh.length===1?'':'ies')+' received.');
+  box.innerHTML=rows.length?rows.map(x=>'<article class="desk-record seller-order-card"><div><b>'+esc(x.subject||'Customer enquiry')+'</b><small>'+esc(x.customerName)+' · '+esc(x.customerPhone)+' · '+esc(x.createdAt?new Date(x.createdAt).toLocaleString():'')+'</small><small>'+esc(x.customerEmail||'No email provided')+' · '+esc(x.location||'Location not provided')+'</small><p>'+esc(x.message||'')+'</p></div><div><span class="admin-status '+(x.status==='new'?'warn':'')+'">'+esc(x.status||'new')+'</span><small><a href="tel:+'+esc(x.customerPhone||'')+'">Call customer</a></small><div class="admin-actions">'+(x.status==='new'?'<button class="btn btn-primary" data-enquiry-status="contacted" data-enquiry-id="'+esc(x.id)+'">Mark contacted</button>':'')+(x.status==='contacted'?'<button class="btn btn-light" data-enquiry-status="in_progress" data-enquiry-id="'+esc(x.id)+'">In progress</button>':'')+(x.status!=='resolved'&&x.status!=='closed'?'<button class="btn btn-light" data-enquiry-status="resolved" data-enquiry-id="'+esc(x.id)+'">Resolve</button>':'')+'</div></div></article>').join(''):'<div class="form-note">No enquiries received yet. Messages from your public business page will appear here.</div>';
+  box.querySelectorAll('[data-enquiry-status]').forEach(button=>button.onclick=async()=>{button.disabled=true;try{await businessRequest({action:'update_enquiry_status',enquiryId:button.dataset.enquiryId,status:button.dataset.enquiryStatus});showToast('Enquiry updated.');await loadBusinessEnquiries()}catch(e){showToast(friendlyError(e));button.disabled=false}});
+ }catch(error){box.textContent='Could not load enquiries: '+friendlyError(error)}
 }
 let seenSellerOrderIds=new Set();
 async function loadSellerOrders(){
