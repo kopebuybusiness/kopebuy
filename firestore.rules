@@ -67,7 +67,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name','businessName','email','phone','whatsappNumber','sellerType','accountType',
           'category','region','district','subCounty','settlement','areaType','localAreaName',
-          'town','village','description','logoUrl','coverImageUrl','updatedAt'
+          'town','village','description','logoUrl','coverImageUrl','membershipFee','membershipMonths','createdAt','updatedAt'
         ])
         && request.resource.data.status == resource.data.status;
       allow delete: if owner();
