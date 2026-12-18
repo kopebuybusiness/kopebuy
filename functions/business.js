@@ -52,9 +52,12 @@ exports.handler = async event => {
       return reply(200,{advertisements:ads});
     }
     if (data.action === 'list_public_products') {
-      const snap = await db.collection('products').where('status', '==', 'published').limit(500).get();
+      const snap = await db.collection('products').where('status', '==', 'published').orderBy('createdAt', 'desc').limit(120).get();
+      const sellerUids=[...new Set(snap.docs.map(d=>text(d.data().sellerUid,128)).filter(Boolean))];
+      const sellerSnaps=sellerUids.length?await db.getAll(...sellerUids.map(uid=>db.collection('users').doc(uid))):[];
+      const approvedUids=new Set(sellerSnaps.filter(x=>x.exists&&x.data().role==='seller'&&x.data().sellerStatus==='approved'&&x.data().membershipStatus==='active'&&x.data().accountStatus!=='suspended').map(x=>x.id));
       const now = Date.now();
-      const products = snap.docs.map(d => {
+      const products = snap.docs.filter(d=>approvedUids.has(text(d.data().sellerUid,128))).map(d => {
         const p = d.data() || {};
         return {
           id: d.id, sellerUid: text(p.sellerUid, 128), name: text(p.name, 120),
@@ -86,7 +89,8 @@ exports.handler = async event => {
       const sellerSnap = await db.collection('users').doc(sellerUid).get();
       if (!sellerSnap.exists || sellerSnap.data().role !== 'seller') return reply(404, { error: 'Seller profile not found.' });
       const s = sellerSnap.data();
-      const productSnap = await db.collection('products').where('sellerUid', '==', sellerUid).limit(200).get();
+      if(s.sellerStatus!=='approved'||s.membershipStatus!=='active'||s.accountStatus==='suspended')return reply(404,{error:'This business profile is not currently public.'});
+      const productSnap = await db.collection('products').where('sellerUid', '==', sellerUid).limit(100).get();
       const products = productSnap.docs.map(d => {
         const p = d.data() || {};
         if (p.status !== 'published') return null;
@@ -124,6 +128,8 @@ exports.handler = async event => {
     if (!profileSnap.exists || profileSnap.data().role!=='seller') return reply(403,{error:'Seller account access required.'});
     if (profileSnap.data().accountStatus==='suspended') return reply(403,{error:'This seller account is currently suspended. Contact KopeBuy support.'});
     if (profileSnap.data().sellerStatus==='rejected') return reply(403,{error:'Your seller application was rejected. Contact KopeBuy support before publishing or managing listings.'});
+    const membershipApproved=profileSnap.data().sellerStatus==='approved'&&profileSnap.data().membershipStatus==='active';
+    if(!membershipApproved&&!['update_business_profile'].includes(data.action))return reply(403,{error:'Your UGX 54,000 six-month seller membership must be verified and approved before you can publish products or use seller tools.'});
     if (data.action === 'activate_approved_boost') {
       const productId=text(data.productId,150);
       if(!/^[A-Za-z0-9_-]{1,150}$/.test(productId))return reply(400,{error:'Choose a valid product to boost.'});
