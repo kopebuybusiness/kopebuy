@@ -44,7 +44,26 @@ function sellerDash(profile){
  return '<div class="modal-kicker">KOPEBUY SELLER SPACE</div><h2>Your Seller Studio</h2><p class="modal-sub">Manage your '+esc(typeLabel.toLowerCase())+' profile and KopeBuy activity.</p><div class="dash-grid"><div><small>SELLER LOGIN ID</small><b>'+esc(profile.sellerId||'Not assigned')+'</b></div><div><small>MEMBERSHIP</small><b>'+esc(approved?'Active':profile.membershipStatus||'Payment pending')+'</b></div><div><small>ACCOUNT TYPE</small><b>'+esc(typeLabel)+'</b></div><div><small>LOCATION</small><b>'+esc(location)+'</b></div></div>'+(suspended?'<div class="form-note">Your seller access is suspended. Contact KopeBuy support.</div>':'')+'<div class="dashboard-actions"><button class="btn btn-light" id="editBusinessBtn">Edit business information</button></div>'+(!approved&&!suspended?capability:'')+(approved?capability:'')+'<button class="btn btn-light full" id="logoutBtn">Log out</button>';
 }
 async function openLogin(){openModal(authForm('login'));bindAuth('login')}
-function bindAuth(mode){$('#authForm')?.addEventListener('submit',async e=>{e.preventDefault();let f=new FormData(e.target),email=f.get('email').trim().toLowerCase(),password=f.get('password');try{if(mode==='login'){let loginEmail=email;if(email.toLowerCase().startsWith('kope-')){const r=await fetch('/.netlify/functions/login-lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sellerId:email})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Login ID lookup failed.');loginEmail=d.email;}await signInWithEmailAndPassword(auth,loginEmail,password);closeModal();showToast('You are logged in.')}else{const cred=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(cred.user,{displayName:f.get('name')});await setDoc(doc(db,'users',cred.user.uid),{uid:cred.user.uid,name:f.get('name'),email,role:'buyer',createdAt:serverTimestamp()});closeModal();showToast('Account created successfully.')}}catch(err){showToast(friendlyError(err))}});$('#switchAuth')?.addEventListener('click',()=>{const next=mode==='login'?'register':'login';openModal(authForm(next));bindAuth(next)});$('#tabLogin')?.addEventListener('click',()=>{openModal(authForm('login'));bindAuth('login')});$('#tabRegister')?.addEventListener('click',()=>{openModal(authForm('register'));bindAuth('register')});$('#forgotBtn')?.addEventListener('click',async()=>{const email=$('#authForm [name=email]').value.trim();if(!email)return showToast('Enter your email address first.');try{await sendPasswordResetEmail(auth,email);showToast('Password reset email sent.')}catch(e){showToast(friendlyError(e))}})}
+async function recordLoginAttempt(email,success,reasonCode=''){
+ try{await fetch('/.netlify/functions/login-audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,success,reasonCode})})}catch(error){console.warn('Login activity could not be recorded',error)}
+}
+function bindAuth(mode){
+ $('#authForm')?.addEventListener('submit',async e=>{
+  e.preventDefault();const f=new FormData(e.target),email=f.get('email').trim().toLowerCase(),password=f.get('password');let auditEmail=email;
+  try{
+   if(mode==='login'){
+    if(email.startsWith('kope-')){const r=await fetch('/.netlify/functions/login-lookup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sellerId:email})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Login ID lookup failed.');auditEmail=d.email;}
+    await signInWithEmailAndPassword(auth,auditEmail,password);await recordLoginAttempt(auditEmail,true);closeModal();showToast('You are logged in.');
+   }else{
+    const cred=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(cred.user,{displayName:f.get('name')});await setDoc(doc(db,'users',cred.user.uid),{uid:cred.user.uid,name:f.get('name'),email,role:'buyer',createdAt:serverTimestamp()});closeModal();showToast('Account created successfully.');
+   }
+  }catch(err){if(mode==='login')await recordLoginAttempt(auditEmail,false,err.code||'login_failed');showToast(friendlyError(err))}
+ });
+ $('#switchAuth')?.addEventListener('click',()=>{const next=mode==='login'?'register':'login';openModal(authForm(next));bindAuth(next)});
+ $('#tabLogin')?.addEventListener('click',()=>{openModal(authForm('login'));bindAuth('login')});
+ $('#tabRegister')?.addEventListener('click',()=>{openModal(authForm('register'));bindAuth('register')});
+ $('#forgotBtn')?.addEventListener('click',async()=>{const email=$('#authForm [name=email]').value.trim();if(!email)return showToast('Enter your email address first.');try{await sendPasswordResetEmail(auth,email);showToast('Password reset email sent.')}catch(e){showToast(friendlyError(e))}})
+}
 function friendlyError(e){return ({'auth/invalid-credential':'Email or password is incorrect.','auth/email-already-in-use':'This email is already registered. No new account was created and you were not automatically logged in. Choose Log in and use your existing password. If you forgot it, use Forgot password.','auth/weak-password':'Use a password with at least 6 characters.','auth/invalid-email':'Enter a valid email address.','auth/network-request-failed':'Check your internet connection.'})[e.code]||e.message||'Something went wrong.'}
 async function applySeller(e){
  e.preventDefault();const f=new FormData(e.target);let user=auth.currentUser;const email=String(user?.email||f.get('email')||'').trim().toLowerCase();
