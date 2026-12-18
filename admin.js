@@ -100,7 +100,7 @@ function openSellerEditor(uid){
   $('#adminModal').hidden=false;$('#closeAdminModal').onclick=()=>$('#adminModal').hidden=true;
   $('#editSellerForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),fields=Object.fromEntries(f.entries());try{await api({action:'update_seller',uid,fields});$('#adminModal').hidden=true;await loadSellers()}catch(err){alert(err.message)}};
 }
-async function recordAdminLogin(email,success,reasonCode=''){try{await fetch('/.netlify/functions/login-audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,success,reasonCode})})}catch(error){console.warn('Could not record owner sign-in activity',error)}}
+async function recordAdminLogin(email,success,reasonCode=''){try{const headers={'Content-Type':'application/json'};if(success&&auth.currentUser)headers.Authorization='Bearer '+await auth.currentUser.getIdToken();await fetch('/.netlify/functions/login-audit',{method:'POST',headers,body:JSON.stringify({email,success,reasonCode})})}catch(error){console.warn('Could not record owner sign-in activity',error)}}
 $('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),email=String(f.get('email')||'').trim().toLowerCase();say('Signing in…');try{await signInWithEmailAndPassword(auth,email,f.get('password'));await recordAdminLogin(email,true);}catch(err){await recordAdminLogin(email,false,err.code||'login_failed');say(err.message)}};
 async function logout(){await signOut(auth)}
 $('#logout').onclick=logout;$('#logoutTop').onclick=logout;$('#refresh').onclick=()=>openTab(currentTab);$('#year').textContent=new Date().getFullYear();
