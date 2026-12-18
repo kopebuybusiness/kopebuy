@@ -20,11 +20,17 @@ function button(label,attrs='',kind='btn-light'){return '<button class="btn '+ki
 function showError(error){$('#adminContent').innerHTML='<div class="admin-empty">'+esc(error.message||'Something went wrong.')+'</div>'}
 async function loadOverview(){
   const d=await api({action:'overview'}),m=d.metrics||{};
-  $('#adminContent').innerHTML='<div class="admin-title-row"><div><h2>Overview</h2><p class="admin-note">A quick snapshot of your marketplace.</p></div>'+button('Refresh','id="refreshSection"')+'</div>'+
-   '<div class="admin-kpis">'+[
-    ['Seller accounts',m.sellers],['Published products',m.publishedProducts],['Total listings',m.products],['Applications waiting',m.pendingApplications]
-   ].map(x=>'<div class="admin-kpi"><span>'+x[0]+'</span><b>'+Number(x[1]||0).toLocaleString()+'</b></div>').join('')+'</div>'+
-   '<div class="admin-note">Also in your control centre: '+Number(m.suspendedSellers||0)+' suspended seller account(s), and '+Number(m.applications||0)+' seller application record(s). Use the sections on the left to manage each area.</div>';
+  const cards=[
+   ['Seller accounts',m.sellers],['Verified memberships',m.activeMembers],['Applications awaiting payment / review',m.pendingApplications],
+   ['Suspended sellers',m.suspendedSellers],['Published products',m.publishedProducts],['Hidden / unpublished products',m.hiddenProducts],
+   ['Active boosted products',m.boostedProducts],['Product categories in use',m.productCategories],['Organisation account types',m.organisationTypes],
+   ['Buyer accounts',m.buyerAccounts],['Active advertisements',m.activeAdvertisements],['Pending promotion payments',m.pendingPromotionPayments],
+   ['Customer orders',m.customerOrders],['Orders awaiting action',m.pendingOrders],['Login attempts · 30 days',m.loginAttempts30Days],
+   ['Successful logins · 30 days',m.successfulLogins30Days],['Failed logins · 30 days',m.failedLogins30Days]
+  ];
+  $('#adminContent').innerHTML='<div class="admin-title-row"><div><h2>Marketplace overview</h2><p class="admin-note">Operational statistics across sellers, products, promotions, customers, orders and account security.</p></div>'+button('Refresh','id="refreshSection"')+'</div>'+
+   '<div class="admin-kpis">'+cards.map(x=>'<div class="admin-kpi"><span>'+x[0]+'</span><b>'+Number(x[1]||0).toLocaleString()+'</b></div>').join('')+'</div>'+
+   '<div class="admin-note">Counts are based on the latest records available to this dashboard (maximum 500 records per main category). Login activity records device class, operating system and browser only; it does not store IP addresses or unique device fingerprints.</div>';
 }
 async function loadApplications(){
   const d=await api({action:'list'});cache.applications=d.applications||[];
@@ -51,10 +57,16 @@ async function loadPayments(){
  $('#adminContent').innerHTML='<div class="admin-title-row"><div><h2>Promotion payments</h2><p class="admin-note">Verify each MTN transaction in the merchant records before approving. Boosts and adverts run for 30 days after approval.</p></div>'+button('Refresh','id="refreshSection"')+'</div>'+
  (cache.payments.length?cache.payments.map(p=>'<div class="admin-row"><div><b>'+esc(p.sellerName||'Seller')+'</b><small>'+esc(p.type==='boost'?'Product boost':'Advertisement')+'</small></div><div>'+money(p.amount)+'<small>30 days</small></div><div><b>MTN ID</b><small>'+esc(p.transactionId||'Not supplied')+'</small></div><div><span class="admin-status '+(p.status==='approved'?'':p.status==='rejected'?'danger':'warn')+'">'+esc(p.status||'pending')+'</span><small>'+esc(p.headline||p.productId||'')+'</small></div><div class="admin-actions">'+(p.status==='payment_submitted'?button('Approve','data-approve-payment="'+esc(p.id)+'"','btn-primary')+button('Reject','data-reject-payment="'+esc(p.id)+'"'):'—')+'</div></div>').join(''):'<div class="admin-empty">No promotion payment requests yet.</div>');
 }
+async function loadLoginActivity(){
+ const d=await api({action:'login_activity'}),rows=d.activity||[];
+ $('#adminContent').innerHTML='<div class="admin-title-row"><div><h2>Login activity & devices</h2><p class="admin-note">Recent successful and failed sign-in attempts for marketplace accounts.</p></div>'+button('Refresh','id="refreshSection"')+'</div>'+
+ '<div class="admin-note">For account security, this page shows the account email, result, time, device class, operating system and browser. It deliberately does not collect IP addresses, precise locations or unique device fingerprints.</div>'+
+ (rows.length?rows.map(x=>'<div class="admin-row"><div><b>'+esc(x.email)+'</b><small>'+esc(x.createdAt?new Date(x.createdAt).toLocaleString():'Time unavailable')+'</small></div><div><span class="admin-status '+(x.success?'':'danger')+'">'+(x.success?'Successful':'Failed')+'</span><small>'+esc(x.reasonCode||'')+'</small></div><div>'+esc(x.device||'Unknown device')+'<small>'+esc(x.platform||'Unknown OS')+'</small></div><div>'+esc(x.browser||'Unknown browser')+'</div></div>').join(''):'<div class="admin-empty">No login activity has been recorded yet. New sign-in attempts will appear here.</div>');
+}
 async function openTab(tab){
   currentTab=tab;document.querySelectorAll('[data-admin-tab]').forEach(b=>b.classList.toggle('active',b.dataset.adminTab===tab));
   $('#adminContent').innerHTML='<div class="admin-empty">Loading…</div>';
-  try{if(tab==='overview')await loadOverview();else if(tab==='applications')await loadApplications();else if(tab==='products')await loadProducts();else if(tab==='payments')await loadPayments();else await loadSellers()}catch(e){showError(e)}
+  try{if(tab==='overview')await loadOverview();else if(tab==='applications')await loadApplications();else if(tab==='products')await loadProducts();else if(tab==='payments')await loadPayments();else if(tab==='security')await loadLoginActivity();else await loadSellers()}catch(e){showError(e)}
 }
 function openProductEditor(id){
   const p=cache.products.find(x=>x.id===id);if(!p)return;
@@ -88,7 +100,8 @@ function openSellerEditor(uid){
   $('#adminModal').hidden=false;$('#closeAdminModal').onclick=()=>$('#adminModal').hidden=true;
   $('#editSellerForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),fields=Object.fromEntries(f.entries());try{await api({action:'update_seller',uid,fields});$('#adminModal').hidden=true;await loadSellers()}catch(err){alert(err.message)}};
 }
-$('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);say('Signing in…');try{await signInWithEmailAndPassword(auth,f.get('email').trim(),f.get('password'));}catch(err){say(err.message)}};
+async function recordAdminLogin(email,success,reasonCode=''){try{await fetch('/.netlify/functions/login-audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,success,reasonCode})})}catch(error){console.warn('Could not record owner sign-in activity',error)}}
+$('#loginForm').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target),email=String(f.get('email')||'').trim().toLowerCase();say('Signing in…');try{await signInWithEmailAndPassword(auth,email,f.get('password'));await recordAdminLogin(email,true);}catch(err){await recordAdminLogin(email,false,err.code||'login_failed');say(err.message)}};
 async function logout(){await signOut(auth)}
 $('#logout').onclick=logout;$('#logoutTop').onclick=logout;$('#refresh').onclick=()=>openTab(currentTab);$('#year').textContent=new Date().getFullYear();
 document.querySelectorAll('[data-admin-tab]').forEach(b=>b.addEventListener('click',()=>openTab(b.dataset.adminTab)));
