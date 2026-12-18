@@ -117,7 +117,7 @@ exports.handler = async event => {
       if (!sellerSnap.exists || sellerSnap.data().role !== 'seller') return reply(404, { error: 'Seller profile not found.' });
       const s = sellerSnap.data();
       if(s.sellerStatus!=='approved'||s.membershipStatus!=='active'||s.accountStatus==='suspended')return reply(404,{error:'This business profile is not currently public.'});
-      const [productSnap,contentSnap] = await Promise.all([db.collection('products').where('sellerUid', '==', sellerUid).limit(100).get(),db.collection('businessContent').where('ownerUid','==',sellerUid).where('status','==','published').limit(80).get()]);
+      const [productSnap,contentSnap] = await Promise.all([db.collection('products').where('sellerUid', '==', sellerUid).limit(100).get(),db.collection('businessContent').where('ownerUid','==',sellerUid).limit(80).get()]);
       const products = productSnap.docs.map(d => {
         const p = d.data() || {};
         if (p.status !== 'published') return null;
@@ -144,7 +144,7 @@ exports.handler = async event => {
           village: text(s.village || s.town, 100), town: text(s.town, 100)
         },
         products,
-        content:contentSnap.docs.map(d=>({id:d.id,...d.data(),createdAt:stamp(d.data().createdAt)}))
+        content:contentSnap.docs.filter(d=>d.data().status==='published').map(d=>({id:d.id,...d.data(),createdAt:stamp(d.data().createdAt)}))
       });
     }
     const authHeader=event.headers.authorization||event.headers.Authorization||'';
@@ -169,7 +169,8 @@ exports.handler = async event => {
       const ref=db.collection('orders').doc(id),snap=await ref.get();
       if(!snap.exists||snap.data().sellerUid!==decoded.uid)return reply(404,{error:'Order not found for this seller.'});
       const current=snap.data().status;
-      if(['completed','rejected','cancelled'].includes(current))return reply(409,{error:'This order is already closed.'});
+      const transitions={pending:['accepted','rejected','cancelled'],accepted:['preparing','cancelled'],preparing:['ready','cancelled'],ready:['completed','cancelled']};
+      if(!(transitions[current]||[]).includes(status))return reply(409,{error:'That order status change is not allowed from the current stage.'});
       await ref.update({status,updatedAt:admin.firestore.FieldValue.serverTimestamp(),lastStatusBy:decoded.uid});
       return reply(200,{success:true});
     }
