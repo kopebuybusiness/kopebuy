@@ -83,6 +83,17 @@ exports.handler = async event => {
       });
       return reply(200,{products,count:products.length,updatedAt:new Date().toISOString()});
     }
+    if(data.action==='list_public_businesses'){
+      const snap=await db.collection('users').where('role','==','seller').limit(300).get();
+      const businesses=snap.docs.map(d=>({uid:d.id,...d.data()})).filter(x=>x.sellerStatus==='approved'&&x.membershipStatus==='active'&&x.accountStatus!=='suspended').map(x=>({
+        uid:x.uid,businessName:text(x.businessName||x.name,120),accountType:text(x.accountType||'business',40),
+        category:text(x.category,80),description:text(x.description,500),logoUrl:text(x.logoUrl,1200),
+        coverImageUrl:text(x.coverImageUrl,1200),whatsappNumber:text(x.whatsappNumber||x.phone,40),
+        district:text(x.district,80),region:text(x.region,40),localAreaName:text(x.localAreaName||x.settlement||x.subCounty||x.town,100)
+      }));
+      return reply(200,{businesses});
+    }
+
     if(data.action==='place_order'){
       const productId=text(data.productId,150),customerName=text(data.customerName,120),customerPhone=text(data.customerPhone,40).replace(/[^0-9]/g,''),deliveryLocation=text(data.deliveryLocation,300),notes=text(data.notes,600);
       const quantity=Number(data.quantity);
