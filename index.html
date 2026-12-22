@@ -1,46 +1,37 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10172c">
-<title>KopeBuy — Uganda's Marketplace</title>
-<meta name="description" content="Discover products, local businesses and services across Uganda on KopeBuy. Shop local and connect directly with sellers.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="premium.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10172c">
+<meta name="robots" content="noindex,nofollow">
+<title>KopeBuy — Under Development</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Arial,Helvetica,sans-serif}
+body{min-height:100vh;display:grid;place-items:center;padding:24px;background:#10172c;color:#f7f8ff}
+main{width:min(100%,680px);padding:clamp(28px,6vw,58px);border:1px solid #ffffff20;border-radius:24px;background:#182342;box-shadow:0 24px 70px #050a18aa;text-align:center}
+.logo{display:inline-flex;align-items:center;gap:10px;font-size:24px;font-weight:800;letter-spacing:-1px}
+.mark{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(135deg,#7056ed,#2ed5c4);color:white}
+.accent{color:#72dfd0}
+.line{height:4px;width:64px;margin:28px auto;background:linear-gradient(90deg,#7056ed,#2ed5c4);border-radius:9px}
+.status{display:inline-block;padding:8px 12px;border-radius:30px;background:#ffffff12;color:#8ee8db;font-size:11px;font-weight:800;letter-spacing:1.2px}
+h1{font-size:clamp(32px,7vw,52px);line-height:1.08;letter-spacing:-1.8px;margin:22px 0 12px}
+p{max-width:480px;margin:0 auto;color:#bdc7df;font-size:15px;line-height:1.7}
+.contact{margin-top:30px;padding:18px;border-radius:14px;background:#ffffff0b;border:1px solid #ffffff18}
+.contact b{display:block;margin-bottom:7px;color:#fff;font-size:13px}
+.contact span{color:#8ee8db;font-weight:800}
+small{display:block;margin-top:28px;color:#8794b3;font-size:11px}
+</style>
 </head>
 <body>
-<div class="announcement"><span class="announcement-dot"></span> Uganda’s local marketplace</div>
-<header class="site-header" id="top">
-  <a class="brand" href="#home" aria-label="KopeBuy home"><span class="brand-mark">K</span><span>Kope<span class="brand-accent">Buy</span><small>UGANDA MARKETPLACE</small></span></a>
-  <nav class="desktop-nav" aria-label="Main navigation"><a href="#home">Home</a><a href="#latestProducts">Shop</a><a href="#sell" id="sellerNavLink">Seller sign up</a></nav>
-  <div class="header-actions"><button class="btn btn-ghost" id="headerLogin">Log in</button><button class="btn btn-primary" id="headerJoin">Create account</button><button class="icon-btn hidden" id="accountToggle" aria-label="Open account menu">☰</button></div>
-</header>
 <main>
-<section class="hero" id="home">
-  <div class="hero-copy">
-    <div class="eyebrow"><span class="live-dot"></span> YOUR LOCAL MARKET, ONLINE</div>
-    <h1>Shop local.<br><span>Find more.</span></h1>
-    <p>Discover products across Uganda. Connect directly with sellers.</p>
-    <div class="hero-actions"><a class="btn btn-primary btn-large" href="#latestProducts">Explore marketplace <b>→</b></a><a class="btn btn-light btn-large" href="#sell" id="heroSellerBtn">Start selling</a></div>
-    <div class="hero-proof"><div class="avatar-stack"><i>U</i><i>K</i><i>B</i></div><span>Local finds. Direct connections.</span></div>
-  </div>
-  <div class="hero-art" aria-hidden="true"><div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div><div class="hero-showcase"><div class="showcase-top"><span>THE KOPEBUY MARKET</span><b>✦</b></div><div class="showcase-tiles"><div class="showcase-tile tile-violet">▣<small>Electronics</small></div><div class="showcase-tile tile-teal">✦<small>Fashion</small></div><div class="showcase-tile tile-peach">◉<small>Food</small></div><div class="showcase-tile tile-blue">⌂<small>Home</small></div></div><div class="showcase-bottom"><span>Local sellers. Great finds.</span><b>↗</b></div></div><div class="float-tag tag-top">✦ Local businesses</div><div class="float-tag tag-bottom">◎ Across Uganda</div></div>
-</section>
-<section class="section featured-section" id="latestProducts"><div class="section-head"><div><span class="eyebrow">KOPEBUY MARKETPLACE</span><h2>Explore products &amp; services</h2><p>Fresh listings from sellers across Uganda. Choose a location or search to narrow the results.</p></div><span class="live-feed-indicator" id="feedStatus">LOADING PUBLIC LISTINGS…</span></div><div class="product-grid" id="productGrid"></div></section>
-<section class="search-wrap" id="discover"><div class="search-heading"><div><span class="eyebrow">KOPEBUY MARKETPLACE</span><h2>Find what you need</h2></div></div>
-  <div class="searchbar"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="Search products, shops and services..." aria-label="Search marketplace"><select id="categoryFilter" aria-label="Filter by category"><option value="">All categories</option></select><span class="live-search-note">Live results · updates as you type</span></div>
-  <div class="filter-row location-filters"><label><span>Region</span><select id="regionFilter"><option value="">All regions</option><option>Central</option><option>Eastern</option><option>Northern</option><option>Western</option></select></label><label><span>District</span><select id="districtFilter" disabled><option value="">Choose region first</option></select></label><label><span>Sub-county / Settlement</span><select id="localityFilter" disabled><option value="">Choose district first</option></select></label><label class="village-filter"><span>Village / Local area</span><input id="villageFilter" type="search" placeholder="Enter village or local area"></label><button class="text-btn" id="clearFilters" type="button">Clear filters</button></div>
-</section>
-<section class="category-browser" id="categoryBrowser"><div class="category-browser-heading"><div><span class="eyebrow">BROWSE THE MARKET</span><h2>Shop by category</h2><p>Jump straight to the products and services you need.</p></div><button type="button" class="text-btn" id="showAllCategories">View all listings →</button></div><div class="category-tiles" id="categoryTiles"></div></section>
-<section class="section sponsored-section" id="sponsoredSection" hidden><div class="section-head"><div><span class="eyebrow">KOPEBUY SPOTLIGHT</span><h2>Sponsored businesses</h2><p>Promoted local businesses and offers from across Uganda.</p></div></div><div class="sponsored-grid" id="advertisementGrid"></div></section>
-<section class="section businesses-section" id="businessDirectory"><div class="section-head"><div><span class="eyebrow">LOCAL BUSINESS DIRECTORY</span><h2>Discover businesses & organisations</h2><p>Explore verified shops, restaurants, schools, hospitals, churches, NGOs and service providers.</p></div></div><div class="business-directory-grid" id="businessDirectoryGrid"><div class="feed-loading">Loading approved businesses…</div></div></section>
-<section class="seller-banner" id="sell"><div class="seller-copy"><span class="eyebrow light-eyebrow">GROW YOUR BUSINESS</span><h2>Put your products<br>in front of more people.</h2><p>Open your KopeBuy seller space, publish listings and connect with customers across Uganda.</p><a class="btn btn-white btn-large" href="#" id="sellerApplyBtn">Become a seller <b>→</b></a><div class="seller-promo-actions hidden" id="sellerPromoActions"><button class="btn btn-white" id="homeBoostBtn">Boost a product · UGX 20,000</button><button class="btn btn-white" id="homeAdvertBtn">Advertise · UGX 5,000</button></div></div><div class="seller-stats"><div><b>UGX 54,000</b><span>Seller membership · 6 months</span></div><div><b>UGX 20,000</b><span>Optional product boost · month</span></div><div><b>UGX 5,000</b><span>Advertisement · month</span></div></div></section>
-<section class="section how-section" id="howItWorks"><div class="section-head"><div><span class="eyebrow">SIMPLE BY DESIGN</span><h2>How KopeBuy works</h2><p>A simple way to discover local products and connect with sellers.</p></div></div><div class="steps"><article><span>01</span><h3>Discover</h3><p>Browse products and businesses by category or location.</p></article><article><span>02</span><h3>Connect</h3><p>Contact sellers directly by phone or WhatsApp.</p></article><article><span>03</span><h3>Agree &amp; buy</h3><p>Arrange collection or delivery directly with the seller.</p></article></div></section>
-<section class="trust-strip"><div><b>Made for Uganda</b><span>A marketplace built around local discovery.</span></div><div><b>Direct connections</b><span>Speak to sellers about the items you find.</span></div><div><b>Open discovery</b><span>Browse published listings without an account.</span></div></section>
+<div class="logo"><span class="mark">K</span><span>Kope<span class="accent">Buy</span></span></div>
+<div class="line"></div>
+<span class="status">SITE UNDER DEVELOPMENT</span>
+<h1>We’re building a better marketplace.</h1>
+<p>KopeBuy is currently undergoing development and deployment as we prepare an improved marketplace experience for Uganda.</p>
+<div class="contact"><b>For deployment enquiries</b><span>Please text Shirake.</span></div>
+<small>Thank you for your patience. KopeBuy is coming soon.</small>
 </main>
-<footer><div class="footer-main"><div class="footer-brand"><a class="brand brand-footer" href="#home"><span class="brand-mark">K</span><span>Kope<span class="brand-accent">Buy</span><small>UGANDA MARKETPLACE</small></span></a><p>Discover local. Support local. Buy with confidence.</p></div><div class="footer-links"><a href="#discover">Shop</a><a href="#sell">Sell on KopeBuy</a><a href="mailto:kopebuy.business@gmail.com">Contact</a><a href="https://wa.me/256777798581?text=Hi%20I%20need%20your%20help%20with%20KopeBuy" target="_blank" rel="noopener">WhatsApp support</a><a href="#terms">Terms</a></div></div><div class="footer-bottom"><span>© <span id="year"></span> KopeBuy. All rights reserved.</span><span>Site designed by <b>Beemabest and the group</b> <span class="credit-heart">♥</span></span></div></footer>
-<div class="account-menu hidden" id="accountMenu"><div id="accountIdentity" class="account-identity"></div><button data-view="dashboard">My account</button><button data-view="seller" id="menuSellerLink">Seller Studio</button><button data-view="owner" id="menuOwnerLink" hidden>Owner Console</button><button id="menuLogout" class="logout-link">Log out</button></div>
-<div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="Close">×</button><div id="modalContent"></div></section></div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="app.js"></script>
-</body></html>
+</body>
+</html>
