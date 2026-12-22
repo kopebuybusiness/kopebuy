@@ -288,3 +288,27 @@ body.admin-page:before{content:"";position:fixed;inset:0;z-index:-1;pointer-even
 .product-seller-meta{display:flex;align-items:center;gap:7px;margin:8px 0 10px;color:#68748d;font-size:10px;font-weight:700;min-width:0}
 .product-seller-meta>img,.product-seller-placeholder{width:23px;height:23px;flex:0 0 23px;object-fit:cover;border-radius:50%;background:#efedff;display:grid;place-items:center;color:#6654dc;font:800 11px Manrope,sans-serif}
 .product-seller-meta>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+
+/* KopeBuy stability pass: reduce motion and prevent hover-driven page movement */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: auto; }
+}
+.site-header, .product-card, .business-directory-card, .category-tile,
+.category-card, .btn, .product-open-image img {
+  transition-property: color, background-color, border-color, box-shadow, opacity !important;
+  transition-duration: 120ms !important;
+}
+.site-header *, .product-card:hover, .business-directory-card:hover,
+.category-tile:hover, .category-card:hover, .btn:hover,
+.product-open-image:hover img, .hero-card, .hero-showcase,
+.float-tag, .hero-orbit, .orbit-one, .orbit-two {
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
