@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function own(uid) { return signedIn() && request.auth.uid == uid; }
-    function owner() { return signedIn() && request.auth.token.email == 'SET_OWNER_EMAIL_IN_RULES'; }
+    function owner() { return signedIn() && request.auth.token.email == 'kopebuy.business@gmail.com'; }
 
     function activeSeller(uid) {
       return exists(/databases/$(database)/documents/users/$(uid))
