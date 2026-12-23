@@ -2,63 +2,83 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function owner() { return signedIn() && request.auth.token.email == 'SET_OWNER_EMAIL_IN_RULES'; }
     function own(uid) { return signedIn() && request.auth.uid == uid; }
-    function sellerNotSuspended() {
-      return !('accountStatus' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus != 'suspended';
+    function owner() { return signedIn() && request.auth.token.email == 'kopebuy.business@gmail.com'; }
+
+    function activeSeller(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.role == 'seller'
+        && get(/databases/$(database)/documents/users/$(uid)).data.sellerStatus == 'approved'
+        && get(/databases/$(database)/documents/users/$(uid)).data.membershipStatus == 'active'
+        && get(/databases/$(database)/documents/users/$(uid)).data.accountStatus != 'suspended';
     }
 
     match /users/{uid} {
       allow read: if own(uid) || owner();
-      allow create: if own(uid) && request.resource.data.uid == uid
-        && request.resource.data.role in ['buyer','seller'];
+      // Client accounts start as buyers. Only trusted admin functions can promote a seller.
+      allow create: if own(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'buyer'
+        && (!('sellerStatus' in request.resource.data) || request.resource.data.sellerStatus == 'pending_payment')
+        && (!('membershipStatus' in request.resource.data) || request.resource.data.membershipStatus == 'pending_payment')
+        && (!('status' in request.resource.data) || request.resource.data.status in ['active','pending_payment'])
+        && (!('sellerApplicationId' in request.resource.data) || request.resource.data.sellerApplicationId == 'app_' + uid);
+
       allow update: if own(uid)
         && request.resource.data.uid == resource.data.uid
-        && (
-          request.resource.data.role == resource.data.role
-          || (resource.data.role == 'buyer'
-            && request.resource.data.role == 'seller'
-            && request.resource.data.sellerStatus == 'pending_payment'
-            && request.resource.data.status == 'active')
-        )
+        && request.resource.data.role == resource.data.role
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name','businessName','email','phone','whatsappNumber','role','sellerApplicationId','sellerType','category',
-          'region','district','town','description','updatedAt','status','sellerStatus'
+          'name','businessName','email','phone','whatsappNumber','sellerApplicationId',
+          'sellerType','accountType','category','region','district','subCounty','settlement',
+          'areaType','localAreaName','town','village','description','logoUrl','coverImageUrl',
+          'updatedAt','status','sellerStatus','membershipStatus'
         ])
+        && (!('sellerApplicationId' in request.resource.data) || request.resource.data.sellerApplicationId == 'app_' + uid)
         && (
-          request.resource.data.role != resource.data.role
-          || (
-            request.resource.data.status == resource.data.status
-            && request.resource.data.sellerStatus == resource.data.sellerStatus
-          )
+          !('sellerStatus' in request.resource.data)
+          || (('sellerStatus' in resource.data) && request.resource.data.sellerStatus == resource.data.sellerStatus)
+          || (!('sellerStatus' in resource.data) && request.resource.data.sellerStatus == 'pending_payment')
+        )
+        && (
+          !('membershipStatus' in request.resource.data)
+          || (('membershipStatus' in resource.data) && request.resource.data.membershipStatus == resource.data.membershipStatus)
+          || (!('membershipStatus' in resource.data) && request.resource.data.membershipStatus == 'pending_payment')
+        )
+        && (
+          !('status' in request.resource.data)
+          || (('status' in resource.data) && request.resource.data.status == resource.data.status)
+          || (!('status' in resource.data) && request.resource.data.status == 'pending_payment')
         );
       allow delete: if owner();
     }
 
     match /sellerApplications/{appId} {
-      allow create: if signedIn() && appId == 'app_' + request.auth.uid
-        && request.resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && appId == 'app_' + request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending_payment'
+        && !('transactionId' in request.resource.data);
+
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || owner());
-      allow update: if signedIn() && resource.data.uid == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['transactionId','status','paymentSubmittedAt','updatedAt','name','businessName','phone','whatsappNumber','sellerType','category','region','district','town','description'])
-        && request.resource.data.status in ['pending_payment','payment_submitted'];
+
+      // Payment references and approvals are written only by trusted server functions.
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name','businessName','email','phone','whatsappNumber','sellerType','accountType',
+          'category','region','district','subCounty','settlement','areaType','localAreaName',
+          'town','village','description','logoUrl','coverImageUrl','membershipFee','membershipMonths','createdAt','updatedAt'
+        ])
+        && request.resource.data.status == resource.data.status;
       allow delete: if owner();
     }
 
     match /products/{productId} {
-      allow read: if resource.data.status == 'published'
-        || (signedIn() && resource.data.sellerUid == request.auth.uid) || owner();
-      allow create: if signedIn() && sellerNotSuspended()
-        && request.resource.data.sellerUid == request.auth.uid
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'seller'
-        && request.resource.data.status == 'published';
-      allow update: if signedIn() && sellerNotSuspended()
-        && resource.data.sellerUid == request.auth.uid
-        && request.resource.data.sellerUid == resource.data.sellerUid;
-      allow delete: if signedIn() && sellerNotSuspended()
-        && resource.data.sellerUid == request.auth.uid;
+      allow read: if owner()
+        || (signedIn() && resource.data.sellerUid == request.auth.uid)
+        || (resource.data.status == 'published' && activeSeller(resource.data.sellerUid));
+      // Product creation, edits and removals go through authenticated Netlify functions.
+      allow create, update, delete: if false;
     }
 
     match /sellerIds/{id} { allow read, write: if false; }

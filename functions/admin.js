@@ -41,15 +41,46 @@ exports.handler = async event => {
     if (data.action === 'whoami') return reply(200, { isOwner: true, email: decoded.email });
 
     if (data.action === 'overview') {
-      const [apps, sellers, products] = await Promise.all([
+      const [apps,sellers,products,ads,payments,buyers,orders,enquiries,activity]=await Promise.all([
         db.collection('sellerApplications').limit(500).get(),
-        db.collection('users').where('role', '==', 'seller').limit(500).get(),
-        db.collection('products').limit(500).get()
+        db.collection('users').where('role','==','seller').limit(500).get(),
+        db.collection('products').limit(500).get(),
+        db.collection('advertisements').limit(250).get(),
+        db.collection('sellerPayments').limit(250).get(),
+        db.collection('users').where('role','==','buyer').limit(500).get(),
+        db.collection('orders').limit(300).get(),
+        db.collection('businessEnquiries').limit(300).get(),
+        db.collection('loginActivity').orderBy('createdAt','desc').limit(200).get()
       ]);
-      const pending = apps.docs.filter(d => ['pending_payment','payment_submitted'].includes(d.data().status)).length;
-      const published = products.docs.filter(d => d.data().status === 'published').length;
-      const suspended = sellers.docs.filter(d => d.data().accountStatus === 'suspended').length;
-      return reply(200, { metrics: { applications: apps.size, pendingApplications: pending, sellers: sellers.size, suspendedSellers: suspended, products: products.size, publishedProducts: published } });
+      const now=Date.now(),since=now-30*24*60*60*1000;
+      const pendingApplications=apps.docs.filter(x=>['pending_payment','payment_submitted','pending_verification'].includes(x.data().status)).length;
+      const publishedProducts=products.docs.filter(x=>x.data().status==='published').length;
+      const hiddenProducts=products.docs.filter(x=>x.data().status!=='published').length;
+      const activeMembers=sellers.docs.filter(x=>x.data().sellerStatus==='approved'&&x.data().membershipStatus==='active'&&x.data().accountStatus!=='suspended').length;
+      const suspended=sellers.docs.filter(x=>x.data().accountStatus==='suspended').length;
+      const boosted=products.docs.filter(x=>{const v=x.data().boostedUntil;return v&&typeof v.toMillis==='function'&&v.toMillis()>now}).length;
+      const activeAds=ads.docs.filter(x=>{const a=x.data(),v=a.expiresAt;return a.status==='approved'&&v&&typeof v.toMillis==='function'&&v.toMillis()>now}).length;
+      const waitingPromotions=payments.docs.filter(x=>x.data().status==='payment_submitted').length;
+      const waitingOrders=orders.docs.filter(x=>['pending','awaiting_seller'].includes(x.data().status)).length;
+      const newEnquiries=enquiries.docs.filter(x=>['new','in_progress'].includes(x.data().status)).length;
+      const recentActivity=activity.docs.filter(x=>{const v=x.data().createdAt;return v&&v.toMillis&&v.toMillis()>=since;});
+      const successLogins=recentActivity.filter(x=>x.data().success===true).length;
+      const failedLogins=recentActivity.filter(x=>x.data().success===false).length;
+      const categories=new Set(products.docs.map(x=>String(x.data().category||'').trim()).filter(Boolean));
+      const orgTypes=new Set(sellers.docs.map(x=>String(x.data().accountType||'')).filter(x=>x&&x!=='individual'&&x!=='business'));
+      return reply(200,{metrics:{
+        sellers:sellers.size,activeMembers,pendingApplications,suspendedSellers:suspended,
+        products:products.size,publishedProducts,hiddenProducts,boostedProducts:boosted,
+        productCategories:categories.size,organisationTypes:orgTypes.size,
+        buyerAccounts:buyers.size,activeAdvertisements:activeAds,pendingPromotionPayments:waitingPromotions,
+        customerOrders:orders.size,pendingOrders:waitingOrders,totalEnquiries:enquiries.size,openEnquiries:newEnquiries,loginAttempts30Days:recentActivity.length,
+        successfulLogins30Days:successLogins,failedLogins30Days:failedLogins,applications:apps.size
+      }});
+    }
+
+    if(data.action==='login_activity'){
+      const snap=await db.collection('loginActivity').orderBy('createdAt','desc').limit(150).get();
+      return reply(200,{activity:snap.docs.map(d=>{const x=d.data();return {id:d.id,email:text(x.email,180),success:x.success===true,reasonCode:text(x.reasonCode,60),device:text(x.device,20),platform:text(x.platform,30),browser:text(x.browser,30),createdAt:stamp(x.createdAt)}})});
     }
 
     if (data.action === 'list') {
@@ -64,6 +95,11 @@ exports.handler = async event => {
       const appSnap = await ref.get();
       if (!appSnap.exists) return reply(404, { error: 'Application not found.' });
       const a = appSnap.data();
+      const validAccountTypes=['individual','business','restaurant','school','hospital','church','ngo','factory','hotel','professional','transport'];
+      const accountType=String(a.accountType||'business');
+      if(!validAccountTypes.includes(accountType))return reply(400,{error:'The application has an invalid account type.'});
+      if(accountType!=='individual'&&!a.logoUrl&&!a.coverImageUrl)return reply(400,{error:'A business logo or workplace photo is required before seller approval.'});
+      for(const url of [a.logoUrl,a.coverImageUrl].filter(Boolean))if(!String(url).startsWith('https://res.cloudinary.com/brxkxr4g/image/upload/'))return reply(400,{error:'Business branding images must use KopeBuy’s image service.'});
       if (!a.transactionId || a.status !== 'payment_submitted') {
         return reply(400, { error: 'A submitted payment reference is required before approval.' });
       }
@@ -205,12 +241,14 @@ exports.handler = async event => {
       const ref = db.collection('users').doc(uid);
       const snap = await ref.get();
       if (!snap.exists || snap.data().role !== 'seller') return reply(404, { error: 'Seller account not found.' });
-      const allowed = ['name','businessName','phone','whatsappNumber','sellerType','category','region','district','subCounty','settlement','areaType','localAreaName','town','village','description'];
+      const allowed = ['name','businessName','phone','whatsappNumber','sellerType','accountType','category','region','district','subCounty','settlement','areaType','localAreaName','town','village','description','logoUrl','coverImageUrl'];
       const fields = {};
       for (const key of allowed) if (Object.prototype.hasOwnProperty.call(data.fields || {}, key)) {
-        const limits = { name:120, businessName:120, phone:40, whatsappNumber:40, sellerType:60, category:80, region:40, district:80, subCounty:100, settlement:100, areaType:30, localAreaName:120, town:100, village:100, description:1200 };
+        const limits = { name:120, businessName:120, phone:40, whatsappNumber:40, sellerType:60, accountType:40, category:80, region:40, district:80, subCounty:100, settlement:100, areaType:30, localAreaName:120, town:100, village:100, description:1200, logoUrl:1200, coverImageUrl:1200 };
         fields[key] = text(data.fields[key], limits[key]);
       }
+      if(fields.accountType&&!['individual','business','restaurant','school','hospital','church','ngo','factory','hotel','professional','transport'].includes(fields.accountType))return reply(400,{error:'Choose a valid seller account type.'});
+      for(const key of ['logoUrl','coverImageUrl'])if(fields[key]&&!fields[key].startsWith('https://res.cloudinary.com/brxkxr4g/image/upload/'))return reply(400,{error:'Business branding images must use KopeBuy’s image service.'});
       if (!Object.keys(fields).length) return reply(400, { error: 'No seller details were supplied.' });
       fields.profileUpdatedAt = admin.firestore.FieldValue.serverTimestamp();
       fields.profileUpdatedBy = decoded.email;
